@@ -1,0 +1,1986 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cryptocurrency Screener (Simplified) with ATR Trailing Line</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        body {
+            background-color: #0f1525;
+            color: #e0e0ff;
+            padding: 20px;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        .container { max-width: 4100px; margin: 0 auto; }
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid #2a3a5a;
+        }
+        h1 { color: #6c8af5; margin-bottom: 10px; font-size: 2.5rem; }
+        .subtitle { color: #8a9bb8; font-size: 1.1rem; }
+        .current-timeframe { color: #6c8af5; font-weight: bold; margin-left: 5px; }
+        .last-updated { text-align: right; margin-bottom: 15px; color: #6c8af5; font-size: 0.9rem; }
+        .controls {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+        .symbol-selector { display: flex; gap: 10px; flex-wrap: wrap; }
+        .view-btn {
+            background-color: #1a2238;
+            border: 1px solid #2a3a5a;
+            color: #a0b0f0;
+            padding: 8px 15px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .view-btn.active { background-color: #3a4a8a; border-color: #6c8af5; color: #ffffff; }
+        .view-btn:hover { background-color: #2a3a5a; }
+        .timeframe-controls { display: flex; gap: 15px; flex-wrap: wrap; align-items: center; }
+        .control-group { display: flex; align-items: center; gap: 8px; }
+        .control-group label { font-size: 0.9rem; color: #8a9bb8; }
+        .control-group select {
+            background-color: #1a2238;
+            border: 1px solid #2a3a5a;
+            color: #e0e0ff;
+            padding: 6px 10px;
+            border-radius: 4px;
+            min-width: 100px;
+        }
+        .refresh-controls { display: flex; gap: 10px; align-items: center; }
+        .refresh-btn {
+            background-color: #1a2238;
+            border: 1px solid #2a3a5a;
+            color: #a0b0f0;
+            padding: 8px 15px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .refresh-btn:hover { background-color: #2a3a5a; }
+        .status-indicator { display: flex; align-items: center; gap: 8px; }
+        .status-dot {
+            width: 10px; height: 10px;
+            border-radius: 50%;
+            background-color: #4caf50;
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse { 0%{opacity:1} 50%{opacity:0.5} 100%{opacity:1} }
+
+        /* Watchlist Dropdown */
+        .watchlist-dropdown { position: relative; display: inline-block; }
+        .watchlist-dropdown-btn {
+            background-color: #1a2238; border: 1px solid #2a3a5a;
+            color: #a0b0f0; padding: 8px 15px; border-radius: 6px;
+            cursor: pointer; transition: all 0.3s;
+            display: flex; align-items: center; gap: 8px;
+        }
+        .watchlist-dropdown-btn:hover { background-color: #2a3a5a; }
+        .watchlist-dropdown-content {
+            display: none; position: absolute;
+            background-color: #1a2238; min-width: 200px;
+            border: 1px solid #2a3a5a; border-radius: 6px;
+            z-index: 1000; top: 100%; left: 0; margin-top: 5px;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.3);
+        }
+        .watchlist-dropdown-content.show { display: block; }
+        .watchlist-item {
+            padding: 10px 15px; cursor: pointer;
+            border-bottom: 1px solid #2a3a5a; transition: all 0.3s;
+        }
+        .watchlist-item:last-child { border-bottom: none; }
+        .watchlist-item:hover { background-color: #2a3a5a; }
+        .watchlist-item.active { background-color: #3a4a8a; color: #ffffff; }
+        .watchlist-item-count {
+            float: right; background-color: #6c8af5;
+            color: white; border-radius: 10px;
+            padding: 2px 8px; font-size: 0.8rem;
+        }
+        .watchlist-manage-btn {
+            padding: 10px 15px; background-color: #2a3a5a;
+            border-top: 1px solid #2a3a5a; cursor: pointer;
+            text-align: center; font-size: 0.9rem; color: #6c8af5;
+        }
+        .watchlist-manage-btn:hover { background-color: #3a4a8a; }
+
+        /* Sync Controls */
+        .sync-controls { display: flex; gap: 10px; margin-left: 10px; }
+        .sync-btn {
+            background-color: #1a2238; border: 1px solid #2a3a5a;
+            color: #a0b0f0; padding: 8px 12px; border-radius: 6px;
+            cursor: pointer; transition: all 0.3s; font-size: 0.9rem;
+            display: flex; align-items: center; gap: 6px;
+        }
+        .sync-btn:hover { background-color: #2a3a5a; }
+        .sync-btn.synced { background-color: #3a4a8a; border-color: #6c8af5; color: #ffffff; }
+
+        /* Filter Panel */
+        .filter-panel-container {
+            margin-bottom: 20px; border-radius: 10px;
+            border: 1px solid #2a3a5a; background-color: #121a2d; overflow: hidden;
+        }
+        .filter-panel-header {
+            background-color: #1a2238; padding: 12px 20px;
+            display: flex; justify-content: space-between;
+            align-items: center; cursor: pointer; border-bottom: 1px solid #2a3a5a;
+        }
+        .filter-panel-header:hover { background-color: #2a3a5a; }
+        .filter-panel-header h3 { color: #6c8af5; font-size: 1.1rem; }
+        .filter-panel-header i { transition: transform 0.3s ease; }
+        .filter-panel-header i.rotated { transform: rotate(180deg); }
+        .filter-panel {
+            padding: 20px;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 15px;
+            max-height: 600px;
+            overflow-y: auto;
+        }
+        .filter-panel.collapsed { display: none; }
+        .filter-group { display: flex; flex-direction: column; gap: 8px; }
+        .filter-group label { font-size: 0.9rem; color: #8a9bb8; font-weight: 500; }
+        .filter-select {
+            background-color: #1a2238; border: 1px solid #2a3a5a;
+            color: #e0e0ff; padding: 8px 12px; border-radius: 6px;
+            font-size: 0.9rem; width: 100%; cursor: pointer;
+        }
+        .filter-select:hover { border-color: #3a4a8a; }
+        .filter-select:focus { outline: none; border-color: #6c8af5; }
+
+        /* Multi-select for filter */
+        .filter-multiselect {
+            background-color: #1a2238; border: 1px solid #2a3a5a;
+            border-radius: 6px; overflow: hidden; width: 100%;
+        }
+        .filter-multiselect-option {
+            display: flex; align-items: center; gap: 8px;
+            padding: 7px 12px; cursor: pointer; transition: background 0.2s;
+            font-size: 0.85rem; color: #e0e0ff;
+            border-bottom: 1px solid #1e2d47;
+        }
+        .filter-multiselect-option:last-child { border-bottom: none; }
+        .filter-multiselect-option:hover { background-color: #2a3a5a; }
+        .filter-multiselect-option input[type="checkbox"] {
+            width: 14px; height: 14px; cursor: pointer;
+            accent-color: #6c8af5;
+        }
+        .filter-multiselect-option.selected { background-color: #2a3560; }
+
+        .filter-toggle-group {
+            display: flex; flex-direction: column; gap: 6px;
+        }
+        .filter-toggle-row {
+            display: flex; align-items: center; justify-content: space-between;
+            background-color: #1a2238; border: 1px solid #2a3a5a;
+            border-radius: 6px; padding: 8px 12px; cursor: pointer;
+            transition: all 0.2s;
+        }
+        .filter-toggle-row:hover { background-color: #2a3a5a; }
+        .filter-toggle-row.active { background-color: #2a3560; border-color: #6c8af5; }
+        .filter-toggle-label { font-size: 0.85rem; color: #e0e0ff; }
+        .filter-toggle-badge {
+            font-size: 0.72rem; padding: 2px 7px; border-radius: 10px;
+            background-color: #3a4a8a; color: #a0b0f0;
+        }
+        .filter-toggle-row.active .filter-toggle-badge {
+            background-color: #6c8af5; color: #fff;
+        }
+
+        .filter-actions {
+            grid-column: 1 / -1;
+            display: flex; gap: 10px; padding-top: 10px;
+            border-top: 1px solid #2a3a5a;
+        }
+        .filter-btn {
+            background-color: #1a2238; border: 1px solid #2a3a5a;
+            color: #a0b0f0; padding: 8px 15px; border-radius: 6px;
+            cursor: pointer; transition: all 0.3s; font-size: 0.9rem;
+        }
+        .filter-btn:hover { background-color: #2a3a5a; }
+        .filter-btn.primary {
+            background-color: #3a4a8a; border-color: #6c8af5; color: #ffffff;
+        }
+        .filter-btn.primary:hover { background-color: #4a5a9a; }
+        .active-filters {
+            display: flex; flex-wrap: wrap; gap: 10px;
+            margin-bottom: 15px; align-items: center;
+        }
+        .active-filter-tag {
+            background-color: #2a3a5a; color: #a0b0f0;
+            padding: 6px 12px; border-radius: 20px;
+            font-size: 0.8rem; display: flex; align-items: center; gap: 5px;
+        }
+        .active-filter-tag i { cursor: pointer; font-size: 0.8rem; }
+        .active-filter-tag i:hover { color: #f44336; }
+        .clear-filters-btn {
+            background-color: transparent; border: 1px solid #2a3a5a;
+            color: #8a9bb8; padding: 6px 12px; border-radius: 6px;
+            font-size: 0.8rem; cursor: pointer; transition: all 0.3s;
+        }
+        .clear-filters-btn:hover { background-color: #2a3a5a; color: #e0e0ff; }
+        .filter-results { color: #8a9bb8; font-size: 0.9rem; margin-top: 10px; }
+
+        .filter-number-input {
+            background-color: #1a2238; border: 1px solid #2a3a5a;
+            color: #e0e0ff; padding: 8px 12px; border-radius: 6px;
+            font-size: 0.9rem; width: 100%;
+        }
+
+        /* Distance filter row: min + max inline */
+        .distance-filter-pair {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+        }
+        .distance-filter-pair input { width: 100%; }
+
+        /* Table */
+        .table-container {
+            overflow: auto; border-radius: 10px;
+            border: 1px solid #2a3a5a; background-color: #121a2d;
+            max-height: 70vh; position: relative;
+        }
+        table {
+            width: 100%; border-collapse: separate; border-spacing: 0;
+            min-width: 1800px; position: relative;
+        }
+        thead { background-color: #1a2238; position: sticky; top: 0; z-index: 100; }
+        th {
+            padding: 18px 15px; text-align: left;
+            color: #6c8af5; font-weight: 600;
+            border-bottom: 1px solid #2a3a5a; white-space: nowrap; position: relative;
+        }
+        th:first-child {
+            position: sticky; left: 0; z-index: 101;
+            background-color: #1a2238; border-right: 1px solid #2a3a5a;
+        }
+        th i { margin-right: 8px; }
+        td { padding: 16px 15px; border-bottom: 1px solid #2a3a5a; white-space: nowrap; }
+        td:first-child {
+            position: sticky; left: 0; z-index: 99;
+            background-color: #121a2d; border-right: 1px solid #2a3a5a;
+        }
+        tbody tr:hover td:first-child { background-color: #1a2238; }
+        tbody tr:last-child td { border-bottom: none; }
+        tbody tr:hover { background-color: #1a2238; }
+        .crypto-name { display: flex; align-items: center; gap: 12px; }
+        .watchlist-star {
+            color: #8a9bb8; cursor: pointer; font-size: 1.2rem;
+            transition: all 0.3s; min-width: 24px; display: inline-block;
+        }
+        .watchlist-star:hover { color: #ffc107; transform: scale(1.2); }
+        .watchlist-star.active { color: #ffc107; }
+        .watchlist-star.active:hover { color: #ff9800; }
+        .crypto-icon {
+            width: 32px; height: 32px; border-radius: 50%;
+            background-color: #2a3a5a;
+            display: flex; align-items: center; justify-content: center; font-weight: bold;
+        }
+        .btc{background-color:#f7931a;color:#000}
+        .eth{background-color:#627eea;color:#fff}
+        .ada{background-color:#0033ad;color:#fff}
+        .xrp{background-color:#23292f;color:#fff}
+        .avax{background-color:#e84142;color:#fff}
+        .crypto-link {
+            color: #e0e0ff; text-decoration: none; font-weight: 600;
+            transition: all 0.3s; display: inline-block;
+            padding: 2px 5px; border-radius: 4px; cursor: pointer;
+        }
+        .crypto-link:hover { color: #6c8af5; background-color: rgba(108,138,245,0.1); text-decoration: underline; }
+        .crypto-link i { margin-right: 5px; font-size: 0.9rem; color: #6c8af5; }
+        .price { font-weight: 700; font-size: 1.2rem; transition: color 0.5s ease; }
+        .price.up { color: #4caf50; }
+        .price.down { color: #f44336; }
+        .price.neutral { color: #e0e0ff; }
+        .price-change { font-size: 0.9rem; margin-top: 4px; }
+        .volume-indicator { display: flex; flex-direction: column; gap: 8px; }
+        .volume-badge {
+            padding: 6px 12px; border-radius: 20px;
+            font-size: 0.85rem; font-weight: 600; display: inline-block;
+        }
+        .volume-spike { background-color:rgba(155,81,224,0.3); color:#9b51e0; border:1px solid rgba(155,81,224,0.5); }
+        .volume-normal { background-color:rgba(100,100,100,0.2); color:#8a9bb8; }
+        .volume-details { font-size: 0.85rem; color: #8a9bb8; line-height: 1.4; }
+        .support-levels-indicator { display: flex; flex-direction: column; gap: 8px; }
+        .support-levels-badge {
+            padding: 6px 12px; border-radius: 20px;
+            font-size: 0.85rem; font-weight: 600; display: inline-block;
+        }
+        .support-levels-active { background-color:rgba(76,175,80,0.3); color:#4caf50; border:1px solid rgba(76,175,80,0.5); }
+        .support-levels-none { background-color:rgba(100,100,100,0.2); color:#8a9bb8; }
+        .support-levels-details { font-size: 0.85rem; color: #8a9bb8; line-height: 1.4; }
+        .flipped-support-indicator { display: flex; flex-direction: column; gap: 8px; }
+        .flipped-support-badge {
+            padding: 6px 12px; border-radius: 20px;
+            font-size: 0.85rem; font-weight: 600; display: inline-block;
+        }
+        .flipped-support-active { background-color:rgba(255,193,7,0.3); color:#ffc107; border:1px solid rgba(255,193,7,0.5); }
+        .flipped-support-none { background-color:rgba(100,100,100,0.2); color:#8a9bb8; }
+        .flipped-support-details { font-size: 0.85rem; color: #8a9bb8; line-height: 1.4; }
+
+        /* Solid Support */
+        .solid-support-indicator { display: flex; flex-direction: column; gap: 8px; }
+        .solid-support-badge {
+            padding: 6px 12px; border-radius: 20px;
+            font-size: 0.85rem; font-weight: 600; display: inline-block;
+        }
+        .solid-support-active { background-color:rgba(0,230,118,0.2); color:#00e676; border:1px solid rgba(0,230,118,0.4); }
+        .solid-support-none { background-color:rgba(100,100,100,0.15); color:#5a6a7a; }
+        .solid-support-details { font-size: 0.85rem; color: #8a9bb8; line-height: 1.4; }
+
+        /* Solid Flipped Support */
+        .solid-flipped-indicator { display: flex; flex-direction: column; gap: 8px; }
+        .solid-flipped-badge {
+            padding: 6px 12px; border-radius: 20px;
+            font-size: 0.85rem; font-weight: 600; display: inline-block;
+        }
+        .solid-flipped-active { background-color:rgba(255,160,0,0.2); color:#ffa000; border:1px solid rgba(255,160,0,0.4); }
+        .solid-flipped-none { background-color:rgba(100,100,100,0.15); color:#5a6a7a; }
+        .solid-flipped-details { font-size: 0.85rem; color: #8a9bb8; line-height: 1.4; }
+
+        .spike-relation-badge {
+            padding: 6px 12px; border-radius: 20px;
+            font-size: 0.85rem; font-weight: 600; display: inline-block;
+        }
+        .spike-relation-support { background-color:rgba(76,175,80,0.3); color:#4caf50; border:1px solid rgba(76,175,80,0.5); }
+        .spike-relation-flipped { background-color:rgba(255,193,7,0.3); color:#ffc107; border:1px solid rgba(255,193,7,0.5); }
+        .spike-relation-solid-support { background-color:rgba(0,230,118,0.2); color:#00e676; border:1px solid rgba(0,230,118,0.4); }
+        .spike-relation-solid-flipped { background-color:rgba(255,160,0,0.2); color:#ffa000; border:1px solid rgba(255,160,0,0.4); }
+        .spike-relation-none { background-color:rgba(100,100,100,0.2); color:#8a9bb8; }
+        .direction-up { color: #4caf50; font-weight: bold; }
+        .direction-down { color: #f44336; font-weight: bold; }
+        .level-item {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 6px 10px; background: rgba(26,34,56,0.7);
+            border-radius: 6px; border-left: 3px solid;
+            font-size: 0.8rem; margin-bottom: 4px;
+        }
+        .support-level { border-left-color: #4caf50; }
+        .flipped-level { border-left-color: #ffc107; }
+        .solid-support-level { border-left-color: #00e676; }
+        .solid-flipped-level { border-left-color: #ffa000; }
+        .level-price { font-weight: 600; font-family: 'Courier New', monospace; font-size: 0.85rem; }
+        .level-percent {
+            font-size: 0.75rem; padding: 2px 6px;
+            border-radius: 3px; font-weight: 500;
+        }
+        .percent-positive { background:rgba(76,175,129,0.2); color:#4caf50; }
+        .percent-negative { background:rgba(239,68,68,0.2); color:#f44336; }
+        .loading { text-align: center; padding: 40px; color: #8a9bb8; }
+        .loading-spinner {
+            border: 3px solid #2a3a5a; border-top: 3px solid #6c8af5;
+            border-radius: 50%; width: 40px; height: 40px;
+            animation: spin 1s linear infinite; margin: 0 auto 15px;
+        }
+        @keyframes spin { 0%{transform:rotate(0deg)} 100%{transform:rotate(360deg)} }
+        .error {
+            color: #f44336; background-color: rgba(244,67,54,0.1);
+            padding: 10px; border-radius: 6px; margin-top: 10px; display: none;
+        }
+        .error.show { display: block; }
+        .watchlist-count {
+            display: inline-block; background-color: #6c8af5; color: white;
+            border-radius: 12px; padding: 2px 8px; font-size: 0.8rem; margin-left: 5px;
+        }
+        /* ATR Trailing */
+        .atr-trailing { font-weight: 500; }
+        .atr-above { color: #4caf50; }
+        .atr-below { color: #f44336; }
+        .atr-touching { color: #ffc107; }
+        .volume-atr-trail {
+            margin-top: 6px; padding-top: 6px;
+            border-top: 1px dashed #3a4a8a; font-size: 0.8rem;
+        }
+
+        /* Modals */
+        .app-modal {
+            display: none; position: fixed; top:0; left:0;
+            width:100%; height:100%;
+            background-color: rgba(15,21,37,0.95); z-index: 1000;
+            justify-content: center; align-items: center;
+        }
+        .app-modal-content {
+            background-color: #1a2238; padding: 30px; border-radius: 10px;
+            border: 1px solid #2a3a5a; max-width: 400px; width: 90%; text-align: center;
+        }
+        .app-modal h3 { color: #6c8af5; margin-bottom: 15px; }
+        .app-modal p { margin-bottom: 20px; color: #8a9bb8; }
+        .app-modal-buttons { display: flex; gap: 10px; justify-content: center; }
+        .app-modal-btn {
+            padding: 10px 20px; border-radius: 6px; cursor: pointer;
+            font-weight: 600; transition: all 0.3s;
+        }
+        .app-modal-btn.primary { background-color: #6c8af5; color: white; border: none; }
+        .app-modal-btn.secondary { background-color: transparent; color: #8a9bb8; border: 1px solid #2a3a5a; }
+        .app-modal-btn:hover { opacity: 0.9; }
+        .watchlist-selection-modal {
+            display: none; position: fixed; top:0; left:0;
+            width:100%; height:100%;
+            background-color: rgba(15,21,37,0.95); z-index: 1000;
+            justify-content: center; align-items: center;
+        }
+        .watchlist-selection-content {
+            background-color: #1a2238; padding: 25px; border-radius: 10px;
+            border: 1px solid #2a3a5a; max-width: 400px; width: 90%; text-align: left;
+        }
+        .watchlist-selection-content h3 { color: #6c8af5; margin-bottom: 20px; text-align: center; }
+        .watchlist-selection-item {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 12px 15px; margin-bottom: 10px;
+            background-color: #121a2d; border-radius: 6px; border: 1px solid #2a3a5a; transition: all 0.3s;
+        }
+        .watchlist-selection-item:hover { background-color: #1a2238; border-color: #3a4a8a; }
+        .watchlist-selection-label { display: flex; align-items: center; gap: 10px; flex: 1; }
+        .watchlist-selection-checkbox { width: 18px; height: 18px; cursor: pointer; }
+        .watchlist-selection-name { font-weight: 500; color: #e0e0ff; }
+        .watchlist-selection-count { background-color: #3a4a8a; color: white; border-radius: 10px; padding: 2px 8px; font-size: 0.8rem; }
+        .watchlist-selection-actions { display: flex; gap: 10px; margin-top: 20px; justify-content: center; }
+        .watchlist-management-modal {
+            display: none; position: fixed; top:0; left:0;
+            width:100%; height:100%;
+            background-color: rgba(15,21,37,0.95); z-index: 1000;
+            justify-content: center; align-items: center;
+        }
+        .watchlist-management-content {
+            background-color: #1a2238; padding: 25px; border-radius: 10px;
+            border: 1px solid #2a3a5a; max-width: 500px; width: 90%; text-align: left;
+        }
+        .watchlist-management-content h3 { color: #6c8af5; margin-bottom: 20px; text-align: center; }
+        .watchlist-management-item {
+            display: flex; align-items: center; gap: 10px;
+            padding: 12px 15px; margin-bottom: 10px;
+            background-color: #121a2d; border-radius: 6px; border: 1px solid #2a3a5a;
+        }
+        .watchlist-management-input {
+            flex: 1; background-color: #1a2238; border: 1px solid #2a3a5a;
+            color: #e0e0ff; padding: 8px 12px; border-radius: 4px; font-size: 0.9rem;
+        }
+        .watchlist-management-input:focus { outline: none; border-color: #6c8af5; }
+        .watchlist-management-count { background-color: #3a4a8a; color: white; border-radius: 10px; padding: 2px 8px; font-size: 0.8rem; min-width: 60px; text-align: center; }
+        .watchlist-management-actions { display: flex; gap: 10px; margin-top: 20px; justify-content: center; }
+        .data-sync-modal {
+            display: none; position: fixed; top:0; left:0;
+            width:100%; height:100%;
+            background-color: rgba(15,21,37,0.95); z-index: 1000;
+            justify-content: center; align-items: center;
+        }
+        .data-sync-content {
+            background-color: #1a2238; padding: 25px; border-radius: 10px;
+            border: 1px solid #2a3a5a; max-width: 500px; width: 90%; text-align: left;
+        }
+        .data-sync-content h3 { color: #6c8af5; margin-bottom: 20px; text-align: center; }
+        .sync-option {
+            padding: 15px; margin-bottom: 15px;
+            background-color: #121a2d; border-radius: 8px; border: 1px solid #2a3a5a;
+            cursor: pointer; transition: all 0.3s;
+        }
+        .sync-option:hover { background-color: #1a2238; border-color: #3a4a8a; }
+        .sync-option i { font-size: 1.2rem; margin-right: 10px; color: #6c8af5; }
+        .sync-option h4 { color: #e0e0ff; margin-bottom: 5px; }
+        .sync-option p { color: #8a9bb8; font-size: 0.9rem; margin: 0; }
+        .sync-textarea {
+            width: 100%; height: 150px; background-color: #121a2d;
+            border: 1px solid #2a3a5a; color: #e0e0ff;
+            padding: 12px; border-radius: 6px; font-family: monospace;
+            font-size: 0.9rem; resize: none; margin-bottom: 15px;
+        }
+        .sync-textarea:focus { outline: none; border-color: #6c8af5; }
+        .sync-message {
+            padding: 10px; border-radius: 6px;
+            margin-bottom: 15px; font-size: 0.9rem; display: none;
+        }
+        .sync-message.success { background-color:rgba(76,175,80,0.2); color:#4caf50; display:block; }
+        .sync-message.error { background-color:rgba(244,67,54,0.2); color:#f44336; display:block; }
+        .sync-message.info { background-color:rgba(33,150,243,0.2); color:#2196f3; display:block; }
+        footer {
+            text-align: center; margin-top: 30px; padding-top: 20px;
+            border-top: 1px solid #2a3a5a; color: #8a9bb8; font-size: 0.9rem;
+        }
+        .progress-bar-container {
+            width: 100%; background-color: #2a3a5a;
+            border-radius: 10px; overflow: hidden; height: 8px; margin-top: 5px;
+        }
+        .progress-bar { height: 100%; border-radius: 10px; transition: width 0.5s ease; }
+        .progress-bar.low { background-color: #4caf50; }
+        .progress-bar.medium { background-color: #ffc107; }
+        .progress-bar.high { background-color: #f44336; }
+
+        @media (max-width: 768px) {
+            .controls { flex-direction: column; }
+            .timeframe-controls { justify-content: center; }
+            .refresh-controls { justify-content: center; }
+            h1 { font-size: 2rem; }
+            th, td { padding: 12px 10px; }
+            .app-modal-buttons { flex-direction: column; }
+            .filter-panel { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; padding: 15px; }
+            .filter-actions { flex-direction: column; }
+            .watchlist-dropdown-content { min-width: 180px; }
+            .sync-controls { margin-top: 10px; margin-left: 0; justify-content: center; }
+            th:first-child, td:first-child { position: sticky; left: 0; z-index: 99; }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <h1><i class="fas fa-chart-line"></i> Cryptocurrency Screener (Simplified)</h1>
+        <p class="subtitle">Real-time price data with volume spike (with direction), support & flipped support <span class="current-timeframe">(1 Hour Timeframe)</span></p>
+    </header>
+
+    <div class="last-updated">
+        Last updated: <span id="last-updated-time">--:--:--</span>
+        <div id="watchlist-count-display" style="display:inline-block;margin-left:15px;color:#ffc107;">
+            <i class="fas fa-star"></i> <span id="watchlist-count">0</span> in <span id="current-watchlist-name">All Coins</span>
+        </div>
+    </div>
+
+    <div class="controls">
+        <div class="symbol-selector">
+            <button class="view-btn active" id="view-all-btn"><i class="fas fa-coins"></i> All Coins</button>
+            <div class="watchlist-dropdown">
+                <button class="view-btn watchlist-dropdown-btn" id="watchlist-dropdown-btn">
+                    <i class="fas fa-star"></i> Watchlists <i class="fas fa-chevron-down"></i>
+                </button>
+                <div class="watchlist-dropdown-content" id="watchlist-dropdown-content">
+                    <div class="watchlist-item" data-watchlist="all"><span>All Coins</span><span class="watchlist-item-count" id="watchlist-all-count">4</span></div>
+                    <div class="watchlist-item active" data-watchlist="list1"><span>Watchlist 1</span><span class="watchlist-item-count" id="watchlist-list1-count">0</span></div>
+                    <div class="watchlist-item" data-watchlist="list2"><span>Watchlist 2</span><span class="watchlist-item-count" id="watchlist-list2-count">0</span></div>
+                    <div class="watchlist-item" data-watchlist="list3"><span>Watchlist 3</span><span class="watchlist-item-count" id="watchlist-list3-count">0</span></div>
+                    <div class="watchlist-item" data-watchlist="list4"><span>Watchlist 4</span><span class="watchlist-item-count" id="watchlist-list4-count">0</span></div>
+                    <div class="watchlist-item" data-watchlist="list5"><span>Watchlist 5</span><span class="watchlist-item-count" id="watchlist-list5-count">0</span></div>
+                    <div class="watchlist-manage-btn" id="manage-watchlists-btn"><i class="fas fa-cog"></i> Manage Watchlists</div>
+                </div>
+            </div>
+            <div class="sync-controls">
+                <button class="sync-btn" id="sync-data-btn" title="Sync data between devices"><i class="fas fa-sync-alt"></i> Sync</button>
+            </div>
+        </div>
+        <div class="timeframe-controls">
+            <div class="control-group">
+                <label for="timeframe-select"><i class="fas fa-clock"></i> Timeframe:</label>
+                <select id="timeframe-select">
+                    <option value="1h">1 Hour</option>
+                    <option value="4h">4 Hour</option>
+                </select>
+            </div>
+        </div>
+        <div class="refresh-controls">
+            <div class="status-indicator"><div class="status-dot"></div><span>Live Data</span></div>
+            <button class="refresh-btn" id="refresh-data"><i class="fas fa-sync-alt"></i> Refresh Data</button>
+        </div>
+    </div>
+
+    <!-- Filter Panel -->
+    <div class="filter-panel-container">
+        <div class="filter-panel-header" id="filter-panel-toggle">
+            <h3><i class="fas fa-filter"></i> Filter Options</h3>
+            <i class="fas fa-chevron-down" id="filter-panel-icon"></i>
+        </div>
+        <div class="filter-panel" id="filter-panel">
+
+            <!-- Volume Spike (multi-select) -->
+            <div class="filter-group">
+                <label>Volume Spike</label>
+                <div class="filter-multiselect" id="filter-volume-container">
+                    <div class="filter-multiselect-option" data-group="volume" data-value="Spike">
+                        <input type="checkbox" id="fv-spike"> <label for="fv-spike">Spike</label>
+                    </div>
+                    <div class="filter-multiselect-option" data-group="volume" data-value="Normal">
+                        <input type="checkbox" id="fv-normal"> <label for="fv-normal">Normal</label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- All kind Supports (merged multi-select) -->
+            <div class="filter-group">
+                <label>All kind Supports</label>
+                <div class="filter-multiselect" id="filter-all-supports-container">
+                    <div class="filter-multiselect-option" data-group="allSupports" data-value="Support">
+                        <input type="checkbox" id="fas-support"> <label for="fas-support">Has Support</label>
+                    </div>
+                    <div class="filter-multiselect-option" data-group="allSupports" data-value="Flipped Support">
+                        <input type="checkbox" id="fas-flipped"> <label for="fas-flipped">Has Flipped Support</label>
+                    </div>
+                    <div class="filter-multiselect-option" data-group="allSupports" data-value="Solid Support">
+                        <input type="checkbox" id="fas-solid"> <label for="fas-solid">Has Solid Support</label>
+                    </div>
+                    <div class="filter-multiselect-option" data-group="allSupports" data-value="Solid Flipped Support">
+                        <input type="checkbox" id="fas-solid-flipped"> <label for="fas-solid-flipped">Has Solid Flipped Support</label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Volume Spike Relation (multi-select) -->
+            <div class="filter-group">
+                <label>Volume Spike Relation</label>
+                <div class="filter-multiselect" id="filter-relation-container">
+                    <div class="filter-multiselect-option" data-group="volumeSpikeRelation" data-value="Formed at Support">
+                        <input type="checkbox" id="fr-support"> <label for="fr-support">At Support</label>
+                    </div>
+                    <div class="filter-multiselect-option" data-group="volumeSpikeRelation" data-value="Formed at Flipped Support">
+                        <input type="checkbox" id="fr-flipped"> <label for="fr-flipped">At Flipped Support</label>
+                    </div>
+                    <div class="filter-multiselect-option" data-group="volumeSpikeRelation" data-value="Formed at Solid Support">
+                        <input type="checkbox" id="fr-solid-support"> <label for="fr-solid-support">At Solid Support</label>
+                    </div>
+                    <div class="filter-multiselect-option" data-group="volumeSpikeRelation" data-value="Formed at Solid Flipped Support">
+                        <input type="checkbox" id="fr-solid-flipped"> <label for="fr-solid-flipped">At Solid Flipped Support</label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ATR Position (multi-select) -->
+            <div class="filter-group">
+                <label>ATR Position</label>
+                <div class="filter-multiselect" id="filter-atr-position-container">
+                    <div class="filter-multiselect-option" data-group="atrPosition" data-value="Above">
+                        <input type="checkbox" id="fap-above"> <label for="fap-above">Above</label>
+                    </div>
+                    <div class="filter-multiselect-option" data-group="atrPosition" data-value="Below">
+                        <input type="checkbox" id="fap-below"> <label for="fap-below">Below</label>
+                    </div>
+                    <div class="filter-multiselect-option" data-group="atrPosition" data-value="Touching from Above">
+                        <input type="checkbox" id="fap-ta"> <label for="fap-ta">Touching from Above</label>
+                    </div>
+                    <div class="filter-multiselect-option" data-group="atrPosition" data-value="Touching from Below">
+                        <input type="checkbox" id="fap-tb"> <label for="fap-tb">Touching from Below</label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ATR Distance Range -->
+            <div class="filter-group">
+                <label>ATR Distance % (Min / Max)</label>
+                <div class="distance-filter-pair">
+                    <input type="number" id="filter-atr-min" class="filter-number-input" step="0.01" placeholder="Min %">
+                    <input type="number" id="filter-atr-max" class="filter-number-input" step="0.01" placeholder="Max %">
+                </div>
+            </div>
+
+            <!-- Support Distance Range -->
+            <div class="filter-group">
+                <label>Support Distance % (Min / Max)</label>
+                <div class="distance-filter-pair">
+                    <input type="number" id="filter-support-dist-min" class="filter-number-input" step="0.01" placeholder="Min %">
+                    <input type="number" id="filter-support-dist-max" class="filter-number-input" step="0.01" placeholder="Max %">
+                </div>
+            </div>
+
+            <!-- Flipped Support Distance Range -->
+            <div class="filter-group">
+                <label>Flipped Support Distance % (Min / Max)</label>
+                <div class="distance-filter-pair">
+                    <input type="number" id="filter-flipped-dist-min" class="filter-number-input" step="0.01" placeholder="Min %">
+                    <input type="number" id="filter-flipped-dist-max" class="filter-number-input" step="0.01" placeholder="Max %">
+                </div>
+            </div>
+
+            <!-- Solid Support Distance Range -->
+            <div class="filter-group">
+                <label>Solid Support Distance % (Min / Max)</label>
+                <div class="distance-filter-pair">
+                    <input type="number" id="filter-solid-support-dist-min" class="filter-number-input" step="0.01" placeholder="Min %">
+                    <input type="number" id="filter-solid-support-dist-max" class="filter-number-input" step="0.01" placeholder="Max %">
+                </div>
+            </div>
+
+            <!-- Solid Flipped Distance Range -->
+            <div class="filter-group">
+                <label>Solid Flipped Distance % (Min / Max)</label>
+                <div class="distance-filter-pair">
+                    <input type="number" id="filter-solid-flipped-dist-min" class="filter-number-input" step="0.01" placeholder="Min %">
+                    <input type="number" id="filter-solid-flipped-dist-max" class="filter-number-input" step="0.01" placeholder="Max %">
+                </div>
+            </div>
+
+            <div class="filter-actions">
+                <button class="filter-btn primary" id="apply-filters"><i class="fas fa-check"></i> Apply Filters</button>
+                <button class="filter-btn" id="reset-filters"><i class="fas fa-undo"></i> Reset All</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Active Filters Display -->
+    <div class="active-filters" id="active-filters-container" style="display:none;">
+        <div id="active-filters-list"></div>
+        <button class="clear-filters-btn" id="clear-filters"><i class="fas fa-times"></i> Clear All Filters</button>
+        <div class="filter-results" id="filter-results"></div>
+    </div>
+
+    <div class="error" id="error-message"></div>
+
+    <!-- Table -->
+    <div class="table-container">
+        <table id="crypto-table">
+            <thead>
+                <tr>
+                    <th><i class="fas fa-coins"></i> Cryptocurrency Pair</th>
+                    <th><i class="fas fa-dollar-sign"></i> Current Price</th>
+                    <th><i class="fas fa-chart-area"></i> Volume Spike (Direction)</th>
+                    <th><i class="fas fa-candle-stick"></i> Candle Pattern</th>
+                    <th><i class="fas fa-shield-alt"></i> Support Levels (LL/HL)</th>
+                    <th><i class="fas fa-exchange-alt"></i> Flipped Support (Breached HH/LH)</th>
+                    <th><i class="fas fa-check-double"></i> Solid Support</th>
+                    <th><i class="fas fa-check-circle"></i> Solid Flipped Support</th>
+                    <th><i class="fas fa-tag"></i> Volume Spike Relation</th>
+                    <th><i class="fas fa-arrow-trend-up"></i> ATR Trailing Line</th>
+                    <th><i class="fas fa-exchange-alt"></i> Binance Trade</th>
+                </tr>
+            </thead>
+            <tbody id="table-body">
+                <tr class="loading">
+                    <td colspan="11">
+                        <div class="loading-spinner"></div>
+                        <div>Loading cryptocurrency data from Binance...</div>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Modals -->
+    <div class="app-modal" id="tradingview-modal">
+        <div class="app-modal-content">
+            <h3><i class="fas fa-external-link-alt"></i> Open in TradingView</h3>
+            <p>Would you like to open this chart in the TradingView mobile app or continue in browser?</p>
+            <div class="app-modal-buttons">
+                <button class="app-modal-btn primary" id="tradingview-open-app-btn"><i class="fas fa-mobile-alt"></i> Open in App</button>
+                <button class="app-modal-btn secondary" id="tradingview-open-web-btn"><i class="fas fa-globe"></i> Open in Browser</button>
+                <button class="app-modal-btn secondary" id="tradingview-cancel-btn"><i class="fas fa-times"></i> Cancel</button>
+            </div>
+        </div>
+    </div>
+    <div class="app-modal" id="binance-modal">
+        <div class="app-modal-content">
+            <h3><i class="fas fa-exchange-alt"></i> Open in Binance</h3>
+            <p>Would you like to open this pair in the Binance mobile app for spot trading or continue on the Binance website?</p>
+            <div class="app-modal-buttons">
+                <button class="app-modal-btn primary" id="binance-open-app-btn"><i class="fas fa-mobile-alt"></i> Open in App</button>
+                <button class="app-modal-btn secondary" id="binance-open-web-btn"><i class="fas fa-globe"></i> Open in Browser</button>
+                <button class="app-modal-btn secondary" id="binance-cancel-btn"><i class="fas fa-times"></i> Cancel</button>
+            </div>
+        </div>
+    </div>
+    <div class="watchlist-selection-modal" id="watchlist-selection-modal">
+        <div class="watchlist-selection-content">
+            <h3><i class="fas fa-star"></i> Add to Watchlists</h3>
+            <p id="watchlist-selection-symbol" style="margin-bottom:20px;text-align:center;color:#ffc107;"></p>
+            <div id="watchlist-selection-list"></div>
+            <div class="watchlist-selection-actions">
+                <button class="app-modal-btn primary" id="watchlist-selection-save-btn"><i class="fas fa-check"></i> Save Selection</button>
+                <button class="app-modal-btn secondary" id="watchlist-selection-cancel-btn"><i class="fas fa-times"></i> Cancel</button>
+            </div>
+        </div>
+    </div>
+    <div class="watchlist-management-modal" id="watchlist-management-modal">
+        <div class="watchlist-management-content">
+            <h3><i class="fas fa-cog"></i> Manage Watchlists</h3>
+            <p style="margin-bottom:20px;text-align:center;color:#8a9bb8;">Rename your watchlists below:</p>
+            <div id="watchlist-management-list"></div>
+            <div class="watchlist-management-actions">
+                <button class="app-modal-btn primary" id="watchlist-management-save-btn"><i class="fas fa-check"></i> Save Changes</button>
+                <button class="app-modal-btn secondary" id="watchlist-management-cancel-btn"><i class="fas fa-times"></i> Cancel</button>
+            </div>
+        </div>
+    </div>
+    <div class="data-sync-modal" id="data-sync-modal">
+        <div class="data-sync-content">
+            <h3><i class="fas fa-sync-alt"></i> Sync Watchlists Between Devices</h3>
+            <div class="sync-message info" id="sync-info-message"><strong>Important:</strong> GitHub Pages doesn't support server-side storage. To sync between devices, export your data from one device and import it on another.</div>
+            <div class="sync-message" id="sync-success-message"></div>
+            <div class="sync-message" id="sync-error-message"></div>
+            <div class="sync-option" id="export-data-option"><i class="fas fa-download"></i><div><h4>Export Watchlists</h4><p>Get a code to transfer your watchlists to another device</p></div></div>
+            <div class="sync-option" id="import-data-option"><i class="fas fa-upload"></i><div><h4>Import Watchlists</h4><p>Paste a code from another device to import watchlists</p></div></div>
+            <div id="export-section" style="display:none;">
+                <h4 style="color:#e0e0ff;margin-top:20px;margin-bottom:10px;">Export Code</h4>
+                <textarea class="sync-textarea" id="export-code" readonly></textarea>
+                <button class="app-modal-btn primary" id="copy-export-btn"><i class="fas fa-copy"></i> Copy to Clipboard</button>
+                <button class="app-modal-btn secondary" id="back-from-export-btn"><i class="fas fa-arrow-left"></i> Back</button>
+            </div>
+            <div id="import-section" style="display:none;">
+                <h4 style="color:#e0e0ff;margin-top:20px;margin-bottom:10px;">Import Code</h4>
+                <textarea class="sync-textarea" id="import-code" placeholder="Paste your export code from another device..."></textarea>
+                <button class="app-modal-btn primary" id="import-data-btn"><i class="fas fa-check"></i> Import Watchlists</button>
+                <button class="app-modal-btn secondary" id="back-from-import-btn"><i class="fas fa-arrow-left"></i> Back</button>
+            </div>
+            <div class="sync-actions" style="margin-top:20px;text-align:center;">
+                <button class="app-modal-btn secondary" id="sync-cancel-btn"><i class="fas fa-times"></i> Close</button>
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        <p>Data provided by Binance Public API | Prices update every second via WebSocket | All calculations (volume spike, support levels, flipped support, ATR Trailing Line, Solid Support) as specified.</p>
+        <p>This is a demonstration tool. Cryptocurrency investments are subject to market risk.</p>
+        <p style="margin-top:10px;color:#ffc107;"><i class="fas fa-info-circle"></i> Watchlists are saved in your browser. Use the <strong>Sync</strong> button to transfer between devices.</p>
+    </footer>
+</div>
+
+<script>
+// ========== CONFIGURATION ==========
+const SYMBOLS = ['BTCUSDT','ETHUSDT','0GUSDT','1000CATUSDT','1000CHEEMSUSDT','1000SATSUSDT','1INCHUSDT','1MBABYDOGEUSDT','2ZUSDT','A2ZUSDT','AAVEUSDT','ACAUSDT','ACCMUSDT','ACXUSDT','ACTUSDT','ADAUSDT','ADXUSDT','AEURUSDT','AEVOUSDT','AIGLDTUSDT','AIOUSDT','AIXBTUSDT','AGLDUSDT','ALCXUSDT','ALGOUSDT','ALICEUSDT','ALLOUSDT','ALPINEUSDT','ALTUSDT','AMPUSDT','ANIMEUSDT','ANKRUSDT','APEUSDT','API3USDT','APTUSDT','ARBUSDT','ARDRUSDT','AREUSDT','ARKMUSDT','ARKUSDT','ARPAUSDT','ARUSDT','ASRUSDT','ASTERUSDT','ATAUSDT','ATLASUSDT','ATMOSDT','ATOMUSDT','AUDIOUSDT','AUSDT','AVAUSDT','AVANTUSDT','AVAXUSDT','AXLUSDT','AXSUSDT','AZEURUSDT','BABYUSDT','BANANAUSDT','BANANAS31USDT','BANDUSDT','BARUSDT','BATUSDT','BBUSDT','BCHUSDT','BEAMXUSDT','BELUSDT','BERAUSDT','BFUSDUSDT','BICOUSDT','BIFIUSDT','BIGTIMEUSDT','BIOUSDT','BNTUSDT','BNBOSDT','BOMEUSDT','BONKUSDT','BROCCOLI714USDT','BTCUSDT','BTTUSDT','CAKEUSDT','CATIUSDT','CETUSUSDT','CFLXUSDT','CFXUSDT','CGBIOUSDT','CGPTUSDT','CELRUSDT','CELOUSDT','CHESSUSDT','CHZUSDT','CITYUSDT','CIVIOUSDT','CKBUSDT','CLARUSDT','CLUXUSDT','CLVRUSDT','COMPUSDT','COOKIEUSDT','COTIUSDT','COVLUSDT','COVUSDT','COWUSDT','CPOUSDT','CRVUSDT','CSPRUSDT','CTKUSDT','CTSIUSDT','CVCUSDT','CVXUSDT','CXCUSDT','CYBERUSDT','DASHUSDT','DATAUSDT','DEFIUSDT','DEGOUSDT','DENTUSDT','DFUSDT','DGBUSDT','DGLDUSDT','DIAUSDT','DNTUSDT','DOGEUSDT','DOGEOSDT','DOGOUSDT','DODOUSDT','DOLUSDT','DOLXUSDT','DREAMUSDT','DUSDT','DUSUSDT','DYDXUSDT','DYMUSDT','EDENUSDT','EDUSDT','EGLDUSDT','EIGENUSDT','ENJUSDT','ENSOUSDT','ENSUSDT','EPICTUSDT','EPOUSDT','ERAUSDT','ETCUSDT','ETHFIUSDT','EURUSDT','EURIUSDT','EULUSDT','FARMUSDT','FETUSDT','FFUSDT','FIDAUSDT','FILUSDT','FIOUSDT','FISUSDT','FLMUSDT','FLOKIUSDT','FLOWUSDT','FORTHUSDT','FTMUSDT','FTTUSDT','FUNUSDT','GALUSDT','GALAUSDT','GASUSDT','GGMUSDT','GFUSDT','GHSTUSDT','GIGGLEUSDT','GLMRUSDT','GLMUSDT','GMTUSDT','GMMUSDT','GMXUSDT','GNOUSDT','GNOSUSDT','GNSUSDT','GODUSDT','GRATUSDT','GRTUSDT','GTCUSDT','GUNUSDT','HADOUSDT','HEDALUSDT','HEMIUSDT','HFTUSDT','HIGHUSDT','HIVEUSDT','HMSTRUSDT','HOLOUSDT','HOMEUSDT','HOTUSDT','HUMAUSDT','HYPERUSDT','ICOUSDT','ICPUSDT','ICXUSDT','IDEXUSDT','IDUSDT','ILVUSDT','IMXUSDT','INJUSDT','INITUSDT','IOTAUSDT','IOTXUSDT','IOUSDT','IQUSDT','JASMYUSDT','JSTUSDT','JTOUSDT','JUPUSDT','KAIAUSDT','KAIUSDT','KAVAUSDT','KERNALUSDT','KITESUSDT','KLAYUSDT','KMNOUSDT','KNCUSDT','KSMUSDT','LAYERUSDT','LAUSDT','LDOUSDT','LINKUSDT','LISTAUSDT','LITUSDT','LIVIOUSDT','LPCUSDT','LPTUSDT','LQTYUSDT','LRCUSDT','LSKUSDT','LTCUSDT','MAGICUSDT','MANAUSDT','MANTAUSDT','MASKUSDT','MATICUSDT','MBLUSDT','MBOXUSDT','MDTUSDT','MELOSUSDT','METAUSDT','METISUSDT','MEEUSDT','MEUSDT','MFTUSDT','MINAUSDT','MIRRAUSDT','MITOUSDT','MKRUSDT','MLNUSDT','MMSUSDT','MMTUSDT','MOVEUSDT','MOVRUSDT','MPLUSDT','MROUSDT','MTLUSDT','MUBARAKUSDT','MYROUSDT','NANOUSDT','NEARUSDT','NEIROUSDT','NEOUSDT','NEXOUSDT','NFPUSDT','NILUSDT','NKNUSDT','NMRUSDT','NOMUSDT','NXPCUSDT','OAXUSDT','OGNUSDT','OGUSDT','OMUSDT','ONDOUSDT','ONEUSDT','ONGUSDT','ONTUSDT','ONYXUSDT','OPENUSDT','OPUSDT','ORBSUSDT','ORCAUSDT','ORDIUSDT','OSMOUSDT','OXTUSDT','PAXGUSDT','PEOPLEUSDT','PEPEUSDT','PENDLEUSDT','PHAUSDT','PHABUSDT','PHBUSDT','PIXELUSDT','PIVXUSDT','PLUMEUSDT','POLUSDT','POLYXUSDT','PONDUSDT','PORTALUSDT','PORTOUSDT','POWRUSDT','PROMUSDT','PROVEUSDT','PSGUSDT','PTRUSDT','PYRUSDT','PYTHUSDT','QKCUSDT','QNTUSDT','QTUMUSDT','QUICKUSDT','RACEUSDT','RADUSDT','RAYUSDT','RDNTUSDT','REBUSDT','REIUSDT','RENUSDT','RENDUSDT','REQUSDT','REZUSDT','RIFUSDT','RLCUSDT','RNDRUSDT','RONINUSDT','ROSEUSDT','RPLUSDT','RSRUSDT','RUNEUSDT','RVNUSDT','SAGAUSDT','SANDUSDT','SANTOSUSDT','SAPIEUSDT','SCRTUSDT','SCRUSDT','SCUSDT','SEIUSDT','SFPUSDT','SHELLUSDT','SHIBUSDT','SKLUSDT','SLPUSDT','SOLUSDT','SOLVUSDT','SOMIUSDT','SPELLUSDT','SPKUSDT','STAXUSDT','STGUSDT','STORJUSDT','STOUSDT','STRAXUSDT','STRKUSDT','STXUSDT','SUNUSDT','SUIUSDT','SUPERUSDT','SUSHIUSDT','SUSDT','SXPUSDT','SYRUPUSDT','SYSUSDT','TAOUSDT','TETRAUSDT','TFUELUSDT','THETAUSDT','THTUSDT','TIAUSDT','TKOUSDT','TLMUSDT','TOMUSDT','TOWNUSDT','TRBUSDT','TRUMPUSDT','TRXUSDT','TURBOUSDT','TUTUSDT','TWTUSDT','TZIOUSDT','UFTUSDT','UMAUSDT','UNIUSDT','USDCUSDT','USDEUSDT','USDPUSDT','USD1USDT','USTCUSDT','UTKUSDT','VANAUSDT','VCTUSDT','VELODROMEUSDT','VETUSDT','VICUSDT','VIRTUALUSDT','VOXELUSDT','WALUSDT','WANUSDT','WAVESUSDT','WAXPUSDT','WBETHUSDT','WBTCUSDT','WCTUSDT','WIFUSDT','WLDUSDT','WINUSDT','WOOUSDT','WRXUSDT','WUSDT','XAIUSDT','XECUSDT','XENOUSDT','XLMUSDT','XMRUSDT','XNOUSDT','XPCUSDT','XPLUSDT','XRPUSDT','XTZUSDT','XUSDUSDT','XVSUSDT','YBUSDT','YFIUSDT','YGGUSDT','ZECUSDT','ZENUSDT','ZILUSDT','ZKCUSDT','ZROUSDT','ZRXUSDT','ZTBUSDT','ZUSDT'];
+const HISTORICAL_UPDATE_INTERVAL = 60000;
+const CANDLE_LIMIT = 100;
+const MACD_CANDLE_LIMIT = 200;
+const VOLUME_CANDLE_LIMIT = 22;
+const ATR_PERIOD = 14;
+const OBV_PERIOD = 20;
+const CORRELATION_PERIOD = 24;
+const SUPPORT_LEVELS_LIMIT = 200;
+const LEFT_BARS = 20;
+const RIGHT_BARS = 20;
+const LIQUIDITY_GRAB_LOOKBACK = 30;
+const ATR_TRAIL_PERIOD = 10;
+const ATR_TRAIL_MULTIPLIER = 3;
+const SOLID_SUPPORT_THRESHOLD = 0.015; // ±1.5%
+
+// State
+let cryptoData = {};
+let lastPrices = {};
+let historicalUpdateTimer = null;
+let isUpdating = false;
+let currentEMAPeriod = 20;
+let watchlists = {
+    list1:{name:'Watchlist 1',symbols:[]},
+    list2:{name:'Watchlist 2',symbols:[]},
+    list3:{name:'Watchlist 3',symbols:[]},
+    list4:{name:'Watchlist 4',symbols:[]},
+    list5:{name:'Watchlist 5',symbols:[]}
+};
+let currentView = 'all';
+let currentSymbolForLink = null;
+let btcHourlyPrices = [];
+let wsConnections = {};
+let lastUpdateTimes = {};
+const WS_UPDATE_THROTTLE = 1000;
+let currentTimeframe = '1h';
+let currentSymbolForWatchlist = null;
+
+// Active filters — updated structure (merged supports)
+let activeFilters = {
+    volume: [],
+    allSupports: [],        // replaces support, flippedSupport, solidSupportOnly, solidFlippedOnly
+    volumeSpikeRelation: [],
+    atrPosition: [],
+    atrMin: null, atrMax: null,
+    supportDistMin: null, supportDistMax: null,
+    flippedDistMin: null, flippedDistMax: null,
+    solidSupportDistMin: null, solidSupportDistMax: null,
+    solidFlippedDistMin: null, solidFlippedDistMax: null
+};
+
+// DOM (continued)
+const tableBody = document.getElementById('table-body');
+const lastUpdatedTime = document.getElementById('last-updated-time');
+const errorMessage = document.getElementById('error-message');
+const refreshButton = document.getElementById('refresh-data');
+const viewAllBtn = document.getElementById('view-all-btn');
+const timeframeSelect = document.getElementById('timeframe-select');
+const currentTimeframeSpan = document.querySelector('.current-timeframe');
+const watchlistCountDisplay = document.getElementById('watchlist-count-display');
+const watchlistCount = document.getElementById('watchlist-count');
+const currentWatchlistName = document.getElementById('current-watchlist-name');
+const tradingviewModal = document.getElementById('tradingview-modal');
+const tradingviewOpenAppBtn = document.getElementById('tradingview-open-app-btn');
+const tradingviewOpenWebBtn = document.getElementById('tradingview-open-web-btn');
+const tradingviewCancelBtn = document.getElementById('tradingview-cancel-btn');
+const binanceModal = document.getElementById('binance-modal');
+const binanceOpenAppBtn = document.getElementById('binance-open-app-btn');
+const binanceOpenWebBtn = document.getElementById('binance-open-web-btn');
+const binanceCancelBtn = document.getElementById('binance-cancel-btn');
+const watchlistDropdownBtn = document.getElementById('watchlist-dropdown-btn');
+const watchlistDropdownContent = document.getElementById('watchlist-dropdown-content');
+const watchlistItems = document.querySelectorAll('.watchlist-item');
+const manageWatchlistsBtn = document.getElementById('manage-watchlists-btn');
+const watchlistSelectionModal = document.getElementById('watchlist-selection-modal');
+const watchlistSelectionSymbol = document.getElementById('watchlist-selection-symbol');
+const watchlistSelectionList = document.getElementById('watchlist-selection-list');
+const watchlistSelectionSaveBtn = document.getElementById('watchlist-selection-save-btn');
+const watchlistSelectionCancelBtn = document.getElementById('watchlist-selection-cancel-btn');
+const watchlistManagementModal = document.getElementById('watchlist-management-modal');
+const watchlistManagementList = document.getElementById('watchlist-management-list');
+const watchlistManagementSaveBtn = document.getElementById('watchlist-management-save-btn');
+const watchlistManagementCancelBtn = document.getElementById('watchlist-management-cancel-btn');
+const dataSyncModal = document.getElementById('data-sync-modal');
+const syncDataBtn = document.getElementById('sync-data-btn');
+const exportDataOption = document.getElementById('export-data-option');
+const importDataOption = document.getElementById('import-data-option');
+const exportSection = document.getElementById('export-section');
+const importSection = document.getElementById('import-section');
+const exportCode = document.getElementById('export-code');
+const importCode = document.getElementById('import-code');
+const copyExportBtn = document.getElementById('copy-export-btn');
+const importDataBtn = document.getElementById('import-data-btn');
+const backFromExportBtn = document.getElementById('back-from-export-btn');
+const backFromImportBtn = document.getElementById('back-from-import-btn');
+const syncCancelBtn = document.getElementById('sync-cancel-btn');
+const syncInfoMessage = document.getElementById('sync-info-message');
+const syncSuccessMessage = document.getElementById('sync-success-message');
+const syncErrorMessage = document.getElementById('sync-error-message');
+const filterPanelToggle = document.getElementById('filter-panel-toggle');
+const filterPanel = document.getElementById('filter-panel');
+const filterPanelIcon = document.getElementById('filter-panel-icon');
+const applyFiltersBtn = document.getElementById('apply-filters');
+const resetFiltersBtn = document.getElementById('reset-filters');
+const clearFiltersBtn = document.getElementById('clear-filters');
+const activeFiltersContainer = document.getElementById('active-filters-container');
+const activeFiltersList = document.getElementById('active-filters-list');
+const filterResults = document.getElementById('filter-results');
+
+// ========== UTILITY ==========
+function setCookie(name,value,days){let e="";if(days){const d=new Date();d.setTime(d.getTime()+(days*24*60*60*1000));e="; expires="+d.toUTCString();}document.cookie=name+"="+(value||"")+e+"; path=/";}
+function getCookie(name){const n=name+"=";const ca=document.cookie.split(';');for(let i=0;i<ca.length;i++){let c=ca[i];while(c.charAt(0)===' ')c=c.substring(1);if(c.indexOf(n)===0)return c.substring(n.length);}return null;}
+function eraseCookie(name){document.cookie=name+'=; Path=/; Expires=Thu, 01 Jan 1970 00:00:01 GMT;';}
+
+function loadWatchlists(){
+    const s=localStorage.getItem('cryptoWatchlists');
+    if(s){try{const p=JSON.parse(s);for(const k in p){if(watchlists[k]){watchlists[k].name=p[k].name||watchlists[k].name;watchlists[k].symbols=p[k].symbols||[];}}}catch(e){loadWatchlistsFromCookies();}}
+    else{loadWatchlistsFromCookies();}
+}
+function loadWatchlistsFromCookies(){
+    const v=getCookie('cryptoWatchlists');
+    if(v){try{const p=JSON.parse(v);for(const k in p){if(watchlists[k]){watchlists[k].name=p[k].name||watchlists[k].name;watchlists[k].symbols=p[k].symbols||[];}}saveWatchlists();}catch(e){}}
+}
+function saveWatchlists(){
+    const d={};for(const k in watchlists)d[k]={name:watchlists[k].name,symbols:watchlists[k].symbols};
+    const s=JSON.stringify(d);localStorage.setItem('cryptoWatchlists',s);setCookie('cryptoWatchlists',s,30);
+}
+function exportWatchlists(){
+    const d={};for(const k in watchlists)d[k]={name:watchlists[k].name,symbols:watchlists[k].symbols};
+    return btoa(unescape(encodeURIComponent(JSON.stringify({version:'1.0',timestamp:new Date().toISOString(),watchlists:d}))));
+}
+function importWatchlists(){
+    const v=importCode.value.trim();
+    if(!v){showSyncMessage('Please enter an import code','error');return;}
+    try{
+        const data=JSON.parse(decodeURIComponent(escape(atob(v))));
+        if(!data.watchlists||typeof data.watchlists!=='object')throw new Error('Invalid format');
+        if(confirm('This will overwrite your current watchlists. Continue?')){
+            for(const k in watchlists){if(data.watchlists[k]){watchlists[k].name=data.watchlists[k].name||watchlists[k].name;watchlists[k].symbols=data.watchlists[k].symbols||[];}}
+            saveWatchlists();updateWatchlistCounts();updateTable();applyFilters();
+            showSyncMessage('Watchlists imported successfully!','success');
+            setTimeout(()=>{importCode.value='';showSyncOptions();},2000);
+        }
+    }catch(err){showSyncMessage('Invalid import code. Please check and try again.','error');}
+}
+function showSyncMessage(msg,type){
+    syncSuccessMessage.style.display='none';syncErrorMessage.style.display='none';syncInfoMessage.style.display='none';
+    if(type==='success'){syncSuccessMessage.textContent=msg;syncSuccessMessage.className='sync-message success';syncSuccessMessage.style.display='block';}
+    else if(type==='error'){syncErrorMessage.textContent=msg;syncErrorMessage.className='sync-message error';syncErrorMessage.style.display='block';}
+    else{syncInfoMessage.textContent=msg;syncInfoMessage.className='sync-message info';syncInfoMessage.style.display='block';}
+}
+function showDataSyncModal(){dataSyncModal.style.display='flex';showSyncOptions();showSyncMessage('Use export/import to transfer watchlists between devices','info');}
+function hideDataSyncModal(){dataSyncModal.style.display='none';exportSection.style.display='none';importSection.style.display='none';showSyncMessage('','info');}
+function showSyncOptions(){exportSection.style.display='none';importSection.style.display='none';exportDataOption.style.display='block';importDataOption.style.display='block';showSyncMessage('Use export/import to transfer watchlists between devices','info');}
+function showExportSection(){exportDataOption.style.display='none';importDataOption.style.display='none';exportSection.style.display='block';exportCode.value=exportWatchlists();showSyncMessage('Copy this code and paste it on another device','info');}
+function showImportSection(){exportDataOption.style.display='none';importDataOption.style.display='none';importSection.style.display='block';importCode.value='';showSyncMessage('Paste the export code from another device','info');}
+function copyExportCode(){
+    exportCode.select();exportCode.setSelectionRange(0,99999);
+    try{if(document.execCommand('copy')){showSyncMessage('Code copied to clipboard!','success');syncDataBtn.classList.add('synced');setTimeout(()=>syncDataBtn.classList.remove('synced'),2000);}else{showSyncMessage('Failed to copy code','error');}}
+    catch(e){showSyncMessage('Failed to copy code','error');}
+}
+function updateWatchlistCounts(){
+    document.getElementById('watchlist-all-count').textContent=SYMBOLS.length;
+    for(const k in watchlists){const el=document.getElementById(`watchlist-${k}-count`);if(el)el.textContent=watchlists[k].symbols.length;}
+    updateCurrentWatchlistCount();
+}
+function updateCurrentWatchlistCount(){
+    if(currentView==='all'){watchlistCount.textContent=SYMBOLS.length;currentWatchlistName.textContent='All Coins';}
+    else if(watchlists[currentView]){watchlistCount.textContent=watchlists[currentView].symbols.length;currentWatchlistName.textContent=watchlists[currentView].name;}
+    watchlistCountDisplay.style.display=(currentView==='all'||(watchlists[currentView]&&watchlists[currentView].symbols.length>0))?'inline-block':'none';
+}
+function selectWatchlist(id){
+    watchlistItems.forEach(item=>{item.classList.remove('active');if(item.getAttribute('data-watchlist')===id)item.classList.add('active');});
+    setActiveView(id==='all'?'all':id);updateTable();applyFilters();
+}
+function setActiveView(view){
+    currentView=view;
+    if(view==='all'){viewAllBtn.classList.add('active');}else{viewAllBtn.classList.remove('active');}
+    updateCurrentWatchlistCount();
+}
+function showWatchlistSelectionModal(symbol){
+    currentSymbolForWatchlist=symbol;watchlistSelectionSymbol.textContent=`Add ${symbol} to watchlists:`;watchlistSelectionList.innerHTML='';
+    const sw=getWatchlistsForSymbol(symbol);
+    for(const k in watchlists){
+        const w=watchlists[k];const ic=sw.includes(k);
+        const d=document.createElement('div');d.className='watchlist-selection-item';
+        d.innerHTML=`<div class="watchlist-selection-label"><input type="checkbox" class="watchlist-selection-checkbox" id="watchlist-check-${k}" ${ic?'checked':''}><label for="watchlist-check-${k}" class="watchlist-selection-name">${w.name}</label></div><span class="watchlist-selection-count">${w.symbols.length} coins</span>`;
+        watchlistSelectionList.appendChild(d);
+    }
+    watchlistSelectionModal.style.display='flex';
+}
+function hideWatchlistSelectionModal(){watchlistSelectionModal.style.display='none';currentSymbolForWatchlist=null;}
+function saveWatchlistSelection(){
+    if(!currentSymbolForWatchlist)return;
+    const cbs=document.querySelectorAll('.watchlist-selection-checkbox');
+    const sel=[];cbs.forEach(cb=>{const id=cb.id.replace('watchlist-check-','');if(cb.checked)sel.push(id);});
+    for(const k in watchlists){
+        const idx=watchlists[k].symbols.indexOf(currentSymbolForWatchlist);
+        if(sel.includes(k)){if(idx===-1)watchlists[k].symbols.push(currentSymbolForWatchlist);}
+        else{if(idx!==-1)watchlists[k].symbols.splice(idx,1);}
+    }
+    saveWatchlists();updateWatchlistCounts();updateStarIcon(currentSymbolForWatchlist);
+    if(currentView!=='all'){updateTable();applyFilters();}
+    hideWatchlistSelectionModal();
+}
+function getWatchlistsForSymbol(symbol){return Object.keys(watchlists).filter(k=>watchlists[k].symbols.includes(symbol));}
+function updateStarIcon(symbol){
+    const el=document.querySelector(`.watchlist-star[data-symbol="${symbol}"]`);
+    if(!el)return;
+    const ids=getWatchlistsForSymbol(symbol);
+    if(ids.length>0){el.classList.add('active');el.innerHTML='<i class="fas fa-star"></i>';el.title='In watchlists: '+ids.map(id=>watchlists[id].name).join(', ');}
+    else{el.classList.remove('active');el.innerHTML='<i class="far fa-star"></i>';el.title='Add to watchlists';}
+}
+function showWatchlistManagementModal(){
+    watchlistManagementList.innerHTML='';
+    for(const k in watchlists){
+        const w=watchlists[k];const d=document.createElement('div');d.className='watchlist-management-item';
+        d.innerHTML=`<input type="text" class="watchlist-management-input" id="watchlist-input-${k}" value="${w.name}" maxlength="20"><span class="watchlist-management-count">${w.symbols.length} coins</span>`;
+        watchlistManagementList.appendChild(d);
+    }
+    watchlistManagementModal.style.display='flex';
+}
+function hideWatchlistManagementModal(){watchlistManagementModal.style.display='none';}
+function saveWatchlistManagement(){
+    for(const k in watchlists){const inp=document.getElementById(`watchlist-input-${k}`);if(inp){const n=inp.value.trim();if(n)watchlists[k].name=n;}}
+    saveWatchlists();updateWatchlistDropdownNames();updateCurrentWatchlistCount();hideWatchlistManagementModal();
+}
+function updateWatchlistDropdownNames(){
+    for(const k in watchlists){const el=document.querySelector(`.watchlist-item[data-watchlist="${k}"] span:first-child`);if(el)el.textContent=watchlists[k].name;}
+}
+
+// ========== FILTER LOGIC (updated with merged All kind Supports) ==========
+function getMultiSelectValues(groupName) {
+    const checked = [];
+    document.querySelectorAll(`.filter-multiselect-option[data-group="${groupName}"] input[type="checkbox"]`).forEach(cb => {
+        if (cb.checked) checked.push(cb.closest('.filter-multiselect-option').getAttribute('data-value'));
+    });
+    return checked;
+}
+
+function toggleFilterPanel(){filterPanel.classList.toggle('collapsed');filterPanelIcon.classList.toggle('rotated');}
+
+function applyFilters() {
+    // Read multi-select values
+    activeFilters.volume = getMultiSelectValues('volume');
+    activeFilters.allSupports = getMultiSelectValues('allSupports');
+    activeFilters.volumeSpikeRelation = getMultiSelectValues('volumeSpikeRelation');
+    activeFilters.atrPosition = getMultiSelectValues('atrPosition');
+
+    // Distance ranges
+    activeFilters.atrMin = parseFloatOrNull(document.getElementById('filter-atr-min').value);
+    activeFilters.atrMax = parseFloatOrNull(document.getElementById('filter-atr-max').value);
+    activeFilters.supportDistMin = parseFloatOrNull(document.getElementById('filter-support-dist-min').value);
+    activeFilters.supportDistMax = parseFloatOrNull(document.getElementById('filter-support-dist-max').value);
+    activeFilters.flippedDistMin = parseFloatOrNull(document.getElementById('filter-flipped-dist-min').value);
+    activeFilters.flippedDistMax = parseFloatOrNull(document.getElementById('filter-flipped-dist-max').value);
+    activeFilters.solidSupportDistMin = parseFloatOrNull(document.getElementById('filter-solid-support-dist-min').value);
+    activeFilters.solidSupportDistMax = parseFloatOrNull(document.getElementById('filter-solid-support-dist-max').value);
+    activeFilters.solidFlippedDistMin = parseFloatOrNull(document.getElementById('filter-solid-flipped-dist-min').value);
+    activeFilters.solidFlippedDistMax = parseFloatOrNull(document.getElementById('filter-solid-flipped-dist-max').value);
+
+    updateActiveFiltersDisplay();
+
+    const rows = tableBody.querySelectorAll('tr[data-symbol]');
+    let visible = 0;
+    rows.forEach(row => {
+        const symbol = row.getAttribute('data-symbol');
+        const data = cryptoData[symbol];
+        if (!data) { row.style.display = 'none'; return; }
+
+        if (rowPassesFilters(data)) {
+            row.style.display = '';
+            visible++;
+        } else {
+            row.style.display = 'none';
+        }
+    });
+    updateFilterResults(visible, rows.length);
+    const hasActive = hasAnyActiveFilter();
+    activeFiltersContainer.style.display = hasActive ? 'flex' : 'none';
+}
+
+function parseFloatOrNull(val) {
+    if (val === '' || val === null || val === undefined) return null;
+    const n = parseFloat(val);
+    return isNaN(n) ? null : n;
+}
+
+function hasAnyActiveFilter() {
+    if (activeFilters.volume.length > 0) return true;
+    if (activeFilters.allSupports.length > 0) return true;
+    if (activeFilters.volumeSpikeRelation.length > 0) return true;
+    if (activeFilters.atrPosition.length > 0) return true;
+    const numFields = ['atrMin','atrMax','supportDistMin','supportDistMax','flippedDistMin','flippedDistMax','solidSupportDistMin','solidSupportDistMax','solidFlippedDistMin','solidFlippedDistMax'];
+    return numFields.some(f => activeFilters[f] !== null);
+}
+
+function rowPassesFilters(data) {
+    const price = data.currentPrice || 0;
+
+    // Volume (OR within group)
+    if (activeFilters.volume.length > 0) {
+        const hasSpike = data.volumeSpike && data.volumeSpike.spike;
+        const volText = hasSpike ? 'Spike' : 'Normal';
+        if (!activeFilters.volume.includes(volText)) return false;
+    }
+
+    // All kind Supports (merged filter)
+    if (activeFilters.allSupports.length > 0) {
+        const hasSupport = data.supportLevels && data.supportLevels.length > 0;
+        const hasFlipped = data.flippedLevels && data.flippedLevels.length > 0;
+        const hasSolid = data.solidSupportLevels && data.solidSupportLevels.length > 0;
+        const hasSolidFlipped = data.solidFlippedLevels && data.solidFlippedLevels.length > 0;
+
+        let passes = false;
+        if (activeFilters.allSupports.includes('Support') && hasSupport) passes = true;
+        if (activeFilters.allSupports.includes('Flipped Support') && hasFlipped) passes = true;
+        if (activeFilters.allSupports.includes('Solid Support') && hasSolid) passes = true;
+        if (activeFilters.allSupports.includes('Solid Flipped Support') && hasSolidFlipped) passes = true;
+        if (!passes) return false;
+    }
+
+    // Volume Spike Relation (OR within group)
+    if (activeFilters.volumeSpikeRelation.length > 0) {
+        const rel = data.volumeSpikeRelation || 'None';
+        if (!activeFilters.volumeSpikeRelation.includes(rel)) return false;
+    }
+
+    // ATR Position (OR within group)
+    if (activeFilters.atrPosition.length > 0) {
+        const status = (data.atrTrailing && data.atrTrailing.status) || 'None';
+        if (!activeFilters.atrPosition.includes(status)) return false;
+    }
+
+    // ATR distance range
+    if (activeFilters.atrMin !== null || activeFilters.atrMax !== null) {
+        const pct = (data.atrTrailing && !isNaN(data.atrTrailing.percentageDistance)) ? data.atrTrailing.percentageDistance : 0;
+        if (activeFilters.atrMin !== null && pct < activeFilters.atrMin) return false;
+        if (activeFilters.atrMax !== null && pct > activeFilters.atrMax) return false;
+    }
+
+    // Support distance range — closest support
+    if (activeFilters.supportDistMin !== null || activeFilters.supportDistMax !== null) {
+        const lvls = data.supportLevels;
+        if (!lvls || lvls.length === 0) return false;
+        const closest = lvls.reduce((best, l) => {
+            const d = safeDistPct(price, l.price);
+            return (best === null || d < best) ? d : best;
+        }, null);
+        if (closest === null) return false;
+        if (activeFilters.supportDistMin !== null && closest < activeFilters.supportDistMin) return false;
+        if (activeFilters.supportDistMax !== null && closest > activeFilters.supportDistMax) return false;
+    }
+
+    // Flipped Support distance range — closest
+    if (activeFilters.flippedDistMin !== null || activeFilters.flippedDistMax !== null) {
+        const lvls = data.flippedLevels;
+        if (!lvls || lvls.length === 0) return false;
+        const closest = lvls.reduce((best, l) => {
+            const d = safeDistPct(price, l.price);
+            return (best === null || d < best) ? d : best;
+        }, null);
+        if (closest === null) return false;
+        if (activeFilters.flippedDistMin !== null && closest < activeFilters.flippedDistMin) return false;
+        if (activeFilters.flippedDistMax !== null && closest > activeFilters.flippedDistMax) return false;
+    }
+
+    // Solid Support distance range
+    if (activeFilters.solidSupportDistMin !== null || activeFilters.solidSupportDistMax !== null) {
+        const lvls = data.solidSupportLevels;
+        if (!lvls || lvls.length === 0) return false;
+        const closest = lvls.reduce((best, l) => {
+            const d = safeDistPct(price, l.price);
+            return (best === null || d < best) ? d : best;
+        }, null);
+        if (closest === null) return false;
+        if (activeFilters.solidSupportDistMin !== null && closest < activeFilters.solidSupportDistMin) return false;
+        if (activeFilters.solidSupportDistMax !== null && closest > activeFilters.solidSupportDistMax) return false;
+    }
+
+    // Solid Flipped distance range
+    if (activeFilters.solidFlippedDistMin !== null || activeFilters.solidFlippedDistMax !== null) {
+        const lvls = data.solidFlippedLevels;
+        if (!lvls || lvls.length === 0) return false;
+        const closest = lvls.reduce((best, l) => {
+            const d = safeDistPct(price, l.price);
+            return (best === null || d < best) ? d : best;
+        }, null);
+        if (closest === null) return false;
+        if (activeFilters.solidFlippedDistMin !== null && closest < activeFilters.solidFlippedDistMin) return false;
+        if (activeFilters.solidFlippedDistMax !== null && closest > activeFilters.solidFlippedDistMax) return false;
+    }
+
+    return true;
+}
+
+function safeDistPct(price, level) {
+    if (!level || level === 0 || isNaN(level) || !price || isNaN(price)) return Infinity;
+    return Math.abs(price - level) / level * 100;
+}
+
+function updateActiveFiltersDisplay() {
+    activeFiltersList.innerHTML = '';
+    const addTag = (label, onRemove) => {
+        const tag = document.createElement('div');
+        tag.className = 'active-filter-tag';
+        tag.innerHTML = `${label} <i class="fas fa-times"></i>`;
+        tag.querySelector('i').addEventListener('click', onRemove);
+        activeFiltersList.appendChild(tag);
+    };
+
+    if (activeFilters.volume.length > 0) addTag(`Volume: ${activeFilters.volume.join(' / ')}`, () => {
+        document.querySelectorAll('[data-group="volume"] input').forEach(cb => cb.checked = false);
+        applyFilters();
+    });
+    if (activeFilters.allSupports.length > 0) addTag(`Supports: ${activeFilters.allSupports.join(' / ')}`, () => {
+        document.querySelectorAll('[data-group="allSupports"] input').forEach(cb => cb.checked = false);
+        applyFilters();
+    });
+    if (activeFilters.volumeSpikeRelation.length > 0) addTag(`Relation: ${activeFilters.volumeSpikeRelation.join(' / ')}`, () => {
+        document.querySelectorAll('[data-group="volumeSpikeRelation"] input').forEach(cb => cb.checked = false);
+        applyFilters();
+    });
+    if (activeFilters.atrPosition.length > 0) addTag(`ATR Pos: ${activeFilters.atrPosition.join(' / ')}`, () => {
+        document.querySelectorAll('[data-group="atrPosition"] input').forEach(cb => cb.checked = false);
+        applyFilters();
+    });
+
+    const rangeFields = [
+        {min:'atrMin',max:'atrMax',label:'ATR Dist',minId:'filter-atr-min',maxId:'filter-atr-max'},
+        {min:'supportDistMin',max:'supportDistMax',label:'Support Dist',minId:'filter-support-dist-min',maxId:'filter-support-dist-max'},
+        {min:'flippedDistMin',max:'flippedDistMax',label:'Flipped Dist',minId:'filter-flipped-dist-min',maxId:'filter-flipped-dist-max'},
+        {min:'solidSupportDistMin',max:'solidSupportDistMax',label:'Solid Support Dist',minId:'filter-solid-support-dist-min',maxId:'filter-solid-support-dist-max'},
+        {min:'solidFlippedDistMin',max:'solidFlippedDistMax',label:'Solid Flipped Dist',minId:'filter-solid-flipped-dist-min',maxId:'filter-solid-flipped-dist-max'},
+    ];
+    rangeFields.forEach(f => {
+        if (activeFilters[f.min] !== null || activeFilters[f.max] !== null) {
+            let txt = `${f.label}: `;
+            if (activeFilters[f.min] !== null && activeFilters[f.max] !== null) txt += `${activeFilters[f.min]}% – ${activeFilters[f.max]}%`;
+            else if (activeFilters[f.min] !== null) txt += `≥ ${activeFilters[f.min]}%`;
+            else txt += `≤ ${activeFilters[f.max]}%`;
+            addTag(txt, () => {
+                document.getElementById(f.minId).value = '';
+                document.getElementById(f.maxId).value = '';
+                applyFilters();
+            });
+        }
+    });
+}
+
+function resetFilters() {
+    document.querySelectorAll('.filter-multiselect-option input[type="checkbox"]').forEach(cb => cb.checked = false);
+    document.querySelectorAll('.filter-multiselect-option').forEach(el => el.classList.remove('selected'));
+    ['filter-atr-min','filter-atr-max','filter-support-dist-min','filter-support-dist-max',
+     'filter-flipped-dist-min','filter-flipped-dist-max','filter-solid-support-dist-min','filter-solid-support-dist-max',
+     'filter-solid-flipped-dist-min','filter-solid-flipped-dist-max'].forEach(id => {
+        const el = document.getElementById(id); if(el) el.value = '';
+    });
+    // Reset state
+    Object.keys(activeFilters).forEach(k => {
+        if (Array.isArray(activeFilters[k])) activeFilters[k] = [];
+        else if (typeof activeFilters[k] === 'boolean') activeFilters[k] = false;
+        else activeFilters[k] = null;
+    });
+    applyFilters();
+}
+
+function clearFilters() { resetFilters(); }
+
+function updateFilterResults(visible, total) {
+    filterResults.textContent = visible === total ? `Showing all ${total} coins` : `Showing ${visible} of ${total} coins`;
+}
+
+function updateTimeframeDisplay() {
+    currentTimeframeSpan.textContent = currentTimeframe === '1h' ? '(1 Hour Timeframe)' : '(4 Hour Timeframe)';
+}
+
+// ========== SOLID SUPPORT CALCULATION ==========
+function calculateSolidSupportLevels(supportLevels, atrTrailingValue) {
+    if (!supportLevels || supportLevels.length === 0 || !atrTrailingValue || atrTrailingValue === 0 || isNaN(atrTrailingValue)) {
+        return [];
+    }
+    return supportLevels.filter(level => {
+        if (!level || !level.price || level.price === 0 || isNaN(level.price)) return false;
+        const ratio = Math.abs(atrTrailingValue - level.price) / level.price;
+        return ratio <= SOLID_SUPPORT_THRESHOLD;
+    });
+}
+
+function calculateSolidFlippedLevels(flippedLevels, atrTrailingValue) {
+    if (!flippedLevels || flippedLevels.length === 0 || !atrTrailingValue || atrTrailingValue === 0 || isNaN(atrTrailingValue)) {
+        return [];
+    }
+    return flippedLevels.filter(level => {
+        if (!level || !level.price || level.price === 0 || isNaN(level.price)) return false;
+        const ratio = Math.abs(atrTrailingValue - level.price) / level.price;
+        return ratio <= SOLID_SUPPORT_THRESHOLD;
+    });
+}
+
+// ========== CORE CALCULATIONS ==========
+function pivotHigh(highs,index,left,right){
+    if(index<left||index>=highs.length-right)return false;
+    const c=highs[index];
+    for(let i=index-left;i<=index+right;i++){if(i===index)continue;if(highs[i]>=c)return false;}
+    return true;
+}
+function pivotLow(lows,index,left,right){
+    if(index<left||index>=lows.length-right)return false;
+    const c=lows[index];
+    for(let i=index-left;i<=index+right;i++){if(i===index)continue;if(lows[i]<=c)return false;}
+    return true;
+}
+function calculateMarketStructure(klines,currentPrice){
+    if(!klines||klines.length<50)return{supportLevels:[],flippedLevels:[],resistanceLevels:[],flippedResistanceLevels:[]};
+    const highs=klines.map(c=>c.high),lows=klines.map(c=>c.low);
+    const ph=new Array(klines.length).fill(false),pl=new Array(klines.length).fill(false);
+    const hl=new Array(klines.length).fill(null),zz=new Array(klines.length).fill(null);
+    for(let i=LEFT_BARS;i<klines.length-RIGHT_BARS;i++){
+        ph[i]=pivotHigh(highs,i,LEFT_BARS,RIGHT_BARS);pl[i]=pivotLow(lows,i,LEFT_BARS,RIGHT_BARS);
+        if(ph[i]){hl[i]=1;zz[i]=highs[i];}else if(pl[i]){hl[i]=-1;zz[i]=lows[i];}
+    }
+    const supports=[],flippedSupports=[],resistances=[],flippedResistances=[];
+    for(let i=0;i<klines.length;i++){
+        if(zz[i]!==null&&hl[i]===-1){if(currentPrice>zz[i])supports.push({price:zz[i],index:i,type:'LL/HL'});else flippedResistances.push({price:zz[i],index:i,type:'LL/HL',breached:true});}
+        else if(zz[i]!==null&&hl[i]===1){if(currentPrice<zz[i])resistances.push({price:zz[i],index:i,type:'HH/LH'});else flippedSupports.push({price:zz[i],index:i,type:'HH/LH',breached:true});}
+    }
+    supports.sort((a,b)=>b.price-a.price);flippedSupports.sort((a,b)=>b.price-a.price);
+    resistances.sort((a,b)=>a.price-b.price);flippedResistances.sort((a,b)=>a.price-b.price);
+    function dedup(arr){const u=[];arr.forEach(s=>{if(!u.find(x=>Math.abs(x.price-s.price)/s.price<0.005))u.push(s);});return u;}
+    const uS=dedup(supports),uF=dedup(flippedSupports),uR=dedup(resistances),uFR=dedup(flippedResistances);
+    const closest=(arr)=>arr.map(s=>({...s,distance:Math.abs(s.price-currentPrice)})).sort((a,b)=>a.distance-b.distance).slice(0,5);
+    return{supportLevels:closest(uS),flippedLevels:closest(uF),resistanceLevels:closest(uR),flippedResistanceLevels:closest(uFR)};
+}
+function calculateLiquidityGrabSupport(supportLevels,klines,currentPrice){
+    if(!supportLevels||supportLevels.length===0||!klines||klines.length<LIQUIDITY_GRAB_LOOKBACK)return{detected:false,level:null,price:0,details:'Insufficient data'};
+    const rc=klines.slice(-LIQUIDITY_GRAB_LOOKBACK);let dg=null;
+    for(const s of supportLevels){let b=false,r=false,bi=-1;for(let i=0;i<rc.length;i++){const c=rc[i];if(!b&&c.close<s.price){b=true;bi=i;}if(b&&!r&&c.close>s.price&&i>bi)r=true;}if(b&&r&&currentPrice>s.price){dg=s;break;}}
+    return dg?{detected:true,level:dg,price:dg.price,details:`Support at $${formatNumber(dg.price)} was breached and reclaimed`}:{detected:false,level:null,price:0,details:'No liquidity grab detected'};
+}
+function calculateLiquidityGrabResistance(resistanceLevels,klines,currentPrice){
+    if(!resistanceLevels||resistanceLevels.length===0||!klines||klines.length<LIQUIDITY_GRAB_LOOKBACK)return{detected:false,level:null,price:0,details:'Insufficient data'};
+    const rc=klines.slice(-LIQUIDITY_GRAB_LOOKBACK);let dg=null;
+    for(const r of resistanceLevels){let b=false,rec=false,bi=-1;for(let i=0;i<rc.length;i++){const c=rc[i];if(!b&&c.close>r.price){b=true;bi=i;}if(b&&!rec&&c.close<r.price&&i>bi)rec=true;}if(b&&rec&&currentPrice<r.price){dg=r;break;}}
+    return dg?{detected:true,level:dg,price:dg.price,details:`Resistance at $${formatNumber(dg.price)} was breached and reclaimed`}:{detected:false,level:null,price:0,details:'No liquidity grab detected'};
+}
+function formatPriceForLevels(p){if(p>=1000)return p.toFixed(2);if(p>=100)return p.toFixed(3);if(p>=10)return p.toFixed(4);if(p>=1)return p.toFixed(5);if(p>=0.1)return p.toFixed(6);return p.toFixed(8);}
+function formatPercentForLevels(price,currentPrice){const pct=((price-currentPrice)/currentPrice*100);return{value:Math.abs(pct).toFixed(2),isPositive:pct>=0};}
+function calculateDailyCPR(dailyKlines,currentPrice){
+    if(!dailyKlines||dailyKlines.length<2)return{tc:0,cp:0,bc:0,position:'insufficient data',priceVsCPR:0,range:0};
+    const prev=dailyKlines[dailyKlines.length-2];
+    const high=parseFloat(prev.high),low=parseFloat(prev.low),close=parseFloat(prev.close);
+    const pivot=(high+low+close)/3,bc=(high+low)/2,tc=pivot-bc+pivot;
+    let position='inside',priceVsCPR=0,range=tc-bc;
+    if(currentPrice>tc){position='above';priceVsCPR=((currentPrice-tc)/tc)*100;}
+    else if(currentPrice<bc){position='below';priceVsCPR=((bc-currentPrice)/currentPrice)*100;}
+    else{position='inside';if(range>0)priceVsCPR=((currentPrice-bc)/range)*100;}
+    return{tc:parseFloat(tc.toFixed(4)),cp:parseFloat(pivot.toFixed(4)),bc:parseFloat(bc.toFixed(4)),position,priceVsCPR:parseFloat(priceVsCPR.toFixed(2)),range:parseFloat(range.toFixed(4))};
+}
+function calculateSupportConvergence(supportLevels,flippedLevels,cprData){
+    const all=[...supportLevels,...flippedLevels];
+    const cprLevels=[{price:cprData.tc,type:'TC'},{price:cprData.cp,type:'CP'},{price:cprData.bc,type:'BC'}];
+    let closest=null,minDiff=Infinity,cType='',cCPR='',cPrice=0,cSP=0;
+    for(const s of all){for(const c of cprLevels){if(c.price<=0)continue;const diff=Math.abs(s.price-c.price),pct=(diff/c.price)*100;if(pct<=0.5&&diff<minDiff){minDiff=diff;closest=s;cType=s.type;cCPR=c.type;cSP=s.price;cPrice=diff>0?(s.price+c.price)/2:s.price;}}}
+    return closest?{status:'Solid Support',price:parseFloat(cPrice.toFixed(4)),supportType:cType,cprType:cCPR,differencePercent:parseFloat((minDiff/cPrice*100).toFixed(2)),supportPrice:parseFloat(cSP.toFixed(4))}:{status:'No Convergence',price:null,supportType:'',cprType:'',differencePercent:0,supportPrice:null};
+}
+function calculateResistanceConvergence(resistanceLevels,flippedResistanceLevels,cprData){
+    const all=[...resistanceLevels,...flippedResistanceLevels];
+    const cprLevels=[{price:cprData.tc,type:'TC'},{price:cprData.cp,type:'CP'},{price:cprData.bc,type:'BC'}];
+    let closest=null,minDiff=Infinity,cType='',cCPR='',cPrice=0,cRP=0;
+    for(const r of all){for(const c of cprLevels){if(c.price<=0)continue;const diff=Math.abs(r.price-c.price),pct=(diff/c.price)*100;if(pct<=0.5&&diff<minDiff){minDiff=diff;closest=r;cType=r.type;cCPR=c.type;cRP=r.price;cPrice=diff>0?(r.price+c.price)/2:r.price;}}}
+    return closest?{status:'Solid Resistance',price:parseFloat(cPrice.toFixed(4)),resistanceType:cType,cprType:cCPR,differencePercent:parseFloat((minDiff/cPrice*100).toFixed(2)),resistancePrice:parseFloat(cRP.toFixed(4))}:{status:'No Convergence',price:null,resistanceType:'',cprType:'',differencePercent:0,resistancePrice:null};
+}
+function calculateVWAP(klines,currentPrice){
+    if(!klines||klines.length<20)return{vwap:0,upperBand:0,lowerBand:0,distanceFromVWAP:0,distanceFromUpperBand:0,distanceFromLowerBand:0,position:'insufficient data',standardDeviation:0};
+    const now=new Date();const startOfDay=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate(),0,0,0,0);
+    let sc=klines.filter(k=>k.time>=startOfDay);
+    if(sc.length<5)sc=klines.filter(k=>k.time>=(Date.now()-86400000));
+    if(sc.length<5)sc=klines.slice(-50);
+    let cTPV=0,cVol=0;const tps=[];
+    for(const c of sc){const tp=(c.high+c.low+c.close)/3;tps.push(tp);cTPV+=tp*c.volume;cVol+=c.volume;}
+    if(cVol===0)return{vwap:0,upperBand:0,lowerBand:0,distanceFromVWAP:0,distanceFromUpperBand:0,distanceFromLowerBand:0,position:'insufficient data',standardDeviation:0};
+    const vwap=cTPV/cVol;let ssq=0;for(const tp of tps)ssq+=Math.pow(tp-vwap,2);
+    const sd=Math.sqrt(ssq/tps.length);const ub=vwap+(1*sd),lb=vwap-(1*sd);
+    const dv=((currentPrice-vwap)/vwap)*100,du=((currentPrice-ub)/ub)*100,dl=((currentPrice-lb)/lb)*100;
+    let position=currentPrice>ub?'above':currentPrice<lb?'below':Math.abs(dv)>0.5?(currentPrice>vwap?'above':'below'):'near';
+    return{vwap:parseFloat(vwap.toFixed(6)),upperBand:parseFloat(ub.toFixed(6)),lowerBand:parseFloat(lb.toFixed(6)),distanceFromVWAP:parseFloat(dv.toFixed(2)),distanceFromUpperBand:parseFloat(du.toFixed(2)),distanceFromLowerBand:parseFloat(dl.toFixed(2)),position,standardDeviation:parseFloat(sd.toFixed(6)),candlesUsed:sc.length};
+}
+function calculateATRTrailingStop(klines,currentPrice){
+    if(!klines||klines.length<ATR_TRAIL_PERIOD+1)return{value:0,status:'Insufficient Data',percentageDistance:0};
+    const trs=[];
+    for(let i=1;i<klines.length;i++){const h=klines[i].high,l=klines[i].low,pc=klines[i-1].close;trs.push(Math.max(h-l,Math.abs(h-pc),Math.abs(l-pc)));}
+    let atrVals=[];
+    if(trs.length>=ATR_TRAIL_PERIOD){let s=0;for(let i=0;i<ATR_TRAIL_PERIOD;i++)s+=trs[i];let atr=s/ATR_TRAIL_PERIOD;atrVals.push(atr);for(let i=ATR_TRAIL_PERIOD;i<trs.length;i++){atr=(atr*(ATR_TRAIL_PERIOD-1)+trs[i])/ATR_TRAIL_PERIOD;atrVals.push(atr);}}
+    else return{value:0,status:'Insufficient Data',percentageDistance:0};
+    const atrByIdx=new Array(klines.length).fill(null);
+    for(let i=ATR_TRAIL_PERIOD;i<klines.length;i++)atrByIdx[i]=atrVals[i-ATR_TRAIL_PERIOD];
+    let trailingStop=0;const tv=[];
+    for(let i=1;i<klines.length;i++){
+        const close=klines[i].close,pClose=klines[i-1].close,atr=atrByIdx[i];
+        if(atr===null){tv.push(close);continue;}
+        const stop=ATR_TRAIL_MULTIPLIER*atr;const pt=i===1?close:tv[tv.length-1];
+        let nt;
+        if(close>pt&&pClose>pt)nt=Math.max(pt,close-stop);
+        else if(close<pt&&pClose<pt)nt=Math.min(pt,close+stop);
+        else if(close>pt)nt=close-stop;
+        else nt=close+stop;
+        tv.push(nt);
+    }
+    const latest=tv[tv.length-1];
+    if(!latest||isNaN(latest)||latest===0)return{value:0,status:'Insufficient Data',percentageDistance:0};
+    const pct=((currentPrice-latest)/latest)*100;
+    let status;
+    if(pct>1)status='Above';else if(pct<-1)status='Below';else if(pct>=0)status='Touching from Above';else status='Touching from Below';
+    return{value:latest,status,percentageDistance:parseFloat(pct.toFixed(3)),multiplier:ATR_TRAIL_MULTIPLIER,period:ATR_TRAIL_PERIOD};
+}
+function detectCandlestickPattern(klines){
+    if(!klines||klines.length<3)return"Insufficient data";
+    const c=klines[klines.length-2],prev=klines[klines.length-3];
+    if(!c)return"Unknown";
+    const{open,high,low,close}=c;const body=Math.abs(close-open),range=high-low;
+    if(range===0)return"Doji";
+    const uw=high-Math.max(open,close),lw=Math.min(open,close)-low;
+    const isBull=close>open,isBear=close<open;
+    if(body<=range*0.05)return"Doji";
+    if(lw>=body*2&&uw<=range*0.1&&body<=range*0.3)return"Hammer";
+    if(uw>=body*2&&lw<=range*0.1&&body<=range*0.3)return"Shooting Star";
+    if(prev){const{open:po,close:pc}=prev;if(isBull&&pc<po&&open<=pc&&close>=po)return"Bullish Engulfing";if(isBear&&pc>po&&open>=pc&&close<=po)return"Bearish Engulfing";}
+    if(body<=range*0.3&&uw>body*0.5&&lw>body*0.5)return"Spinning Top";
+    if(uw<=range*0.05&&lw<=range*0.05)return isBull?"Bullish Marubozu":"Bearish Marubozu";
+    if(body>=range*0.7)return isBull?"Long Bullish":"Long Bearish";
+    return"None";
+}
+function setupWebSocketForSymbol(symbol){
+    if(wsConnections[symbol]){try{wsConnections[symbol].close();}catch(e){}}
+    const ws=new WebSocket(`wss://stream.binance.com:9443/ws/${symbol.toLowerCase()}@ticker`);
+    ws.onopen=()=>console.log(`WS connected: ${symbol}`);
+    ws.onmessage=(event)=>{
+        try{
+            const d=JSON.parse(event.data);const cp=parseFloat(d.c);const sym=d.s;
+            if(cryptoData[sym]){
+                const prev=cryptoData[sym].currentPrice;const change=cp-prev;
+                cryptoData[sym].currentPrice=cp;cryptoData[sym].priceChange=change;
+                if(cryptoData[sym].indicatorKlines){cryptoData[sym].vwapAnalysis=calculateVWAP(cryptoData[sym].indicatorKlines,cp);}
+                const atr=cryptoData[sym].atrTrailing;
+                if(atr&&atr.value>0){const pct=((cp-atr.value)/atr.value)*100;atr.percentageDistance=parseFloat(pct.toFixed(3));atr.status=pct>1?'Above':pct<-1?'Below':pct>=0?'Touching from Above':'Touching from Below';}
+                const atrVal=(cryptoData[sym].atrTrailing&&cryptoData[sym].atrTrailing.value)||0;
+                if(atrVal>0){cryptoData[sym].solidSupportLevels=calculateSolidSupportLevels(cryptoData[sym].supportLevels,atrVal);cryptoData[sym].solidFlippedLevels=calculateSolidFlippedLevels(cryptoData[sym].flippedLevels,atrVal);}
+                const now=Date.now();
+                if(!lastUpdateTimes[sym]||now-lastUpdateTimes[sym]>=WS_UPDATE_THROTTLE){
+                    updatePriceCell(sym,cp,change);
+                    updateVolumeCell(sym,cryptoData[sym].volumeSpike,cryptoData[sym].indicatorKlines);
+                    updateATRCell(sym,cryptoData[sym].atrTrailing);
+                    updateSolidSupportCell(sym,cryptoData[sym].solidSupportLevels||[],cp);
+                    updateSolidFlippedCell(sym,cryptoData[sym].solidFlippedLevels||[],cp);
+                    lastUpdateTimes[sym]=now;
+                }
+                lastPrices[sym]=cp;
+            }
+        }catch(e){console.error(`WS error ${symbol}:`,e);}
+    };
+    ws.onerror=(e)=>console.error(`WS error ${symbol}:`,e);
+    ws.onclose=()=>{console.log(`WS closed ${symbol}, reconnecting in 5s`);setTimeout(()=>setupWebSocketForSymbol(symbol),5000);};
+    wsConnections[symbol]=ws;
+}
+function setupWebSocketConnections(){SYMBOLS.forEach(s=>setupWebSocketForSymbol(s));}
+function closeAllWebSocketConnections(){SYMBOLS.forEach(s=>{if(wsConnections[s]){try{wsConnections[s].close();}catch(e){}delete wsConnections[s];}});}
+function showTradingViewModal(s){currentSymbolForLink=s;tradingviewModal.style.display='flex';}
+function hideTradingViewModal(){tradingviewModal.style.display='none';currentSymbolForLink=null;}
+function showBinanceModal(s){currentSymbolForLink=s;binanceModal.style.display='flex';}
+function hideBinanceModal(){binanceModal.style.display='none';currentSymbolForLink=null;}
+function getTradingViewAppLink(s){return`tradingview://chart/?symbol=BINANCE:${s}&interval=60`;}
+function getTradingViewWebLink(s){return`https://www.tradingview.com/chart/?symbol=BINANCE:${s}&interval=60`;}
+function getBinanceAppLink(s){return`binance://spot/${s}`;}
+function getBinanceWebLink(s){return`https://www.binance.com/en/trade/${s.replace('USDT','_USDT')}?type=spot`;}
+function openTradingViewApp(s){window.location.href=getTradingViewAppLink(s);setTimeout(()=>window.open(getTradingViewWebLink(s),'_blank'),500);}
+function openTradingViewWeb(s){window.open(getTradingViewWebLink(s),'_blank');}
+function openBinanceApp(s){window.location.href=getBinanceAppLink(s);setTimeout(()=>window.open(getBinanceWebLink(s),'_blank'),500);}
+function openBinanceWeb(s){window.open(getBinanceWebLink(s),'_blank');}
+function handleTradingViewClick(s,e){const mob=/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);if(mob){e.preventDefault();showTradingViewModal(s);}else{openTradingViewWeb(s);e.preventDefault();}return false;}
+function handleBinanceClick(s,e){const mob=/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);if(mob){e.preventDefault();showBinanceModal(s);}else{openBinanceWeb(s);e.preventDefault();}return false;}
+function updateTimeDisplay(){lastUpdatedTime.textContent=new Date().toLocaleTimeString();}
+
+async function fetchAllHistoricalData(){
+    if(isUpdating)return;isUpdating=true;clearError();
+    try{
+        const results=await Promise.allSettled(SYMBOLS.map(s=>fetchHistoricalData(s)));
+        const failed=results.filter(r=>r.status==='rejected');
+        if(failed.length===SYMBOLS.length)throw new Error('Unable to fetch historical data from Binance API');
+        if(cryptoData['BTCUSDT']&&cryptoData['BTCUSDT'].correlationKlines)btcHourlyPrices=cryptoData['BTCUSDT'].correlationKlines.slice(-CORRELATION_PERIOD).map(k=>k.close);
+        calculateAllCorrelations();updateTable();applyFilters();
+    }catch(e){showError(`Connection error: ${e.message}. Trying again...`);}
+    finally{isUpdating=false;}
+}
+function calculateAllCorrelations(){
+    if(btcHourlyPrices.length<10)return;
+    Object.keys(cryptoData).forEach(sym=>{
+        if(sym==='BTCUSDT'){cryptoData[sym].correlationWithBTC={correlation:1,percentage:100,strength:'high',independence:0,trend:'perfect'};return;}
+        const data=cryptoData[sym];
+        if(data&&data.correlationKlines&&data.correlationKlines.length>=10)cryptoData[sym].correlationWithBTC=calculateCorrelationWithBTC(data.correlationKlines);
+        else cryptoData[sym].correlationWithBTC={correlation:0,percentage:0,strength:'unknown',independence:100,trend:'unknown'};
+    });
+}
+function calculateCorrelationWithBTC(cKlines){
+    if(cKlines.length<10||btcHourlyPrices.length<10)return{correlation:0,percentage:0,strength:'insufficient data',independence:100,trend:'unknown'};
+    const cp=cKlines.slice(-CORRELATION_PERIOD).map(k=>k.close);const ml=Math.min(cp.length,btcHourlyPrices.length);
+    const cs=cp.slice(-ml),bs=btcHourlyPrices.slice(-ml);
+    if(ml<10)return{correlation:0,percentage:0,strength:'insufficient data',independence:100,trend:'unknown'};
+    const corr=calculatePearsonCorrelation(cs,bs);const pct=Math.abs(corr*100);
+    const strength=pct>=70?'high':pct>=30?'medium':'low';const independence=100-pct;
+    const trend=corr>0.5?'positive':corr<-0.5?'negative':corr>0?'weakly positive':corr<0?'weakly negative':'no correlation';
+    return{correlation:parseFloat(corr.toFixed(3)),percentage:parseFloat(pct.toFixed(1)),strength,independence:parseFloat(independence.toFixed(1)),trend};
+}
+function calculatePearsonCorrelation(x,y){
+    const n=x.length,mx=x.reduce((a,b)=>a+b,0)/n,my=y.reduce((a,b)=>a+b,0)/n;
+    let num=0,dx=0,dy=0;for(let i=0;i<n;i++){const ex=x[i]-mx,ey=y[i]-my;num+=ex*ey;dx+=ex*ex;dy+=ey*ey;}
+    if(dx===0||dy===0)return 0;return Math.max(-1,Math.min(1,num/Math.sqrt(dx*dy)));
+}
+
+async function fetchHistoricalData(symbol){
+    try{
+        const pr=await fetch(`https://api.binance.com/api/v3/ticker/price?symbol=${symbol}`);
+        if(!pr.ok)throw new Error(`Failed price for ${symbol}`);
+        const currentPrice=parseFloat((await pr.json()).price);
+        const indicatorInterval=currentTimeframe==='1h'?'1h':'4h';
+        const [ikr,ckr,dkr]=await Promise.all([
+            fetch(`https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=${indicatorInterval}&limit=${MACD_CANDLE_LIMIT}`),
+            fetch(`https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=1h&limit=${CORRELATION_PERIOD+10}`),
+            fetch(`https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=1d&limit=5`)
+        ]);
+        if(!ikr.ok||!ckr.ok||!dkr.ok)throw new Error(`Failed klines for ${symbol}`);
+        const parseK=k=>({open:parseFloat(k[1]),high:parseFloat(k[2]),low:parseFloat(k[3]),close:parseFloat(k[4]),time:k[0],volume:parseFloat(k[5])});
+        const indicatorKlines=(await ikr.json()).map(parseK);
+        const correlationKlines=(await ckr.json()).map(parseK);
+        const dailyKlines=(await dkr.json()).map(parseK);
+
+        const macdAnalysis=calculateMACDWithCrossover(indicatorKlines);
+        const volumeSpike=calculateVolumeSpike(indicatorKlines);
+        const atrAnalysis=calculateATRVolatility(indicatorKlines,currentPrice);
+        const obvAnalysis=calculateOBVTrend(indicatorKlines);
+        const ichimokuAnalysis=calculateIchimokuCloud(indicatorKlines,currentPrice);
+        const emaAnalysis=calculateEMAAnalysis(indicatorKlines,currentPrice,currentEMAPeriod);
+        const marketStructure=calculateMarketStructure(indicatorKlines,currentPrice);
+        const liquidityGrabSupport=calculateLiquidityGrabSupport(marketStructure.supportLevels,indicatorKlines,currentPrice);
+        const liquidityGrabResistance=calculateLiquidityGrabResistance(marketStructure.resistanceLevels,indicatorKlines,currentPrice);
+        const cprAnalysis=calculateDailyCPR(dailyKlines,currentPrice);
+        const supportConvergence=calculateSupportConvergence(marketStructure.supportLevels,marketStructure.flippedLevels,cprAnalysis);
+        const resistanceConvergence=calculateResistanceConvergence(marketStructure.resistanceLevels,marketStructure.flippedResistanceLevels,cprAnalysis);
+        const vwapAnalysis=calculateVWAP(indicatorKlines,currentPrice);
+        const atrTrailing=calculateATRTrailingStop(indicatorKlines,currentPrice);
+
+        const atrVal=(atrTrailing&&atrTrailing.value&&!isNaN(atrTrailing.value))?atrTrailing.value:0;
+        const solidSupportLevels=calculateSolidSupportLevels(marketStructure.supportLevels,atrVal);
+        const solidFlippedLevels=calculateSolidFlippedLevels(marketStructure.flippedLevels,atrVal);
+
+        let volumeSpikeRelation='None';
+        if(volumeSpike.spike&&indicatorKlines.length>=2){
+            const lastClosed=indicatorKlines[indicatorKlines.length-2];
+            const closePrice=lastClosed.close;
+            const thr=1.3;
+            let found=false;
+            if(solidSupportLevels.length>0){
+                for(const l of solidSupportLevels){
+                    if(Math.abs(closePrice-l.price)/l.price*100<=thr){volumeSpikeRelation='Formed at Solid Support';found=true;break;}
+                }
+            }
+            if(!found&&solidFlippedLevels.length>0){
+                for(const l of solidFlippedLevels){
+                    if(Math.abs(closePrice-l.price)/l.price*100<=thr){volumeSpikeRelation='Formed at Solid Flipped Support';found=true;break;}
+                }
+            }
+            if(!found&&marketStructure.supportLevels.length>0){
+                for(const l of marketStructure.supportLevels){
+                    if(Math.abs(closePrice-l.price)/l.price*100<=thr){volumeSpikeRelation='Formed at Support';found=true;break;}
+                }
+            }
+            if(!found&&marketStructure.flippedLevels.length>0){
+                for(const l of marketStructure.flippedLevels){
+                    if(Math.abs(closePrice-l.price)/l.price*100<=thr){volumeSpikeRelation='Formed at Flipped Support';found=true;break;}
+                }
+            }
+        }
+
+        const candlePattern=detectCandlestickPattern(indicatorKlines);
+
+        cryptoData[symbol]={
+            symbol,currentPrice,macdAnalysis,volumeSpike,atrAnalysis,obvAnalysis,ichimokuAnalysis,emaAnalysis,
+            cprAnalysis,supportConvergence,resistanceConvergence,
+            supportLevels:marketStructure.supportLevels,flippedLevels:marketStructure.flippedLevels,
+            resistanceLevels:marketStructure.resistanceLevels,flippedResistanceLevels:marketStructure.flippedResistanceLevels,
+            solidSupportLevels,solidFlippedLevels,
+            liquidityGrabSupport,liquidityGrabResistance,vwapAnalysis,
+            indicatorKlines,correlationKlines,dailyKlines,
+            lastUpdate:new Date(),volumeSpikeRelation,candlePattern,atrTrailing
+        };
+        if(lastPrices[symbol]){cryptoData[symbol].priceChange=currentPrice-lastPrices[symbol];}
+        lastPrices[symbol]=currentPrice;
+        if(!wsConnections[symbol])setupWebSocketForSymbol(symbol);
+    }catch(e){
+        console.error(`Error fetching ${symbol}:`,e);
+        if(!cryptoData[symbol])cryptoData[symbol]=createErrorData(symbol);
+    }
+}
+function createErrorData(symbol){
+    return{symbol,currentPrice:0,
+        macdAnalysis:{status:'error',macdLine:0,signalLine:0,histogram:0,crossover:'none',crossoverStrength:0,crossoverPeriodsAgo:0},
+        volumeSpike:{spike:false,multiple:0,volume:0,averageVolume:0},
+        atrAnalysis:{atrValue:0,atrPercentage:0,volatility:'error',trueRange:0,priceChange24h:0},
+        obvAnalysis:{trend:'error',obvValue:0,obvChange:0,trendStrength:0,volumeConfirmation:false},
+        ichimokuAnalysis:{cloudPosition:'error',conversionLine:0,baseLine:0,leadingSpanA:0,leadingSpanB:0,cloudTop:0,cloudBottom:0,priceVsCloud:0},
+        emaAnalysis:{position:'error',emaValue:0,difference:0,differencePercentage:0,trend:'neutral'},
+        cprAnalysis:{tc:0,cp:0,bc:0,position:'error',priceVsCPR:0,range:0},
+        supportConvergence:{status:'No Convergence',price:null,supportType:'',cprType:'',differencePercent:0,supportPrice:null},
+        resistanceConvergence:{status:'No Convergence',price:null,resistanceType:'',cprType:'',differencePercent:0,resistancePrice:null},
+        liquidityGrabSupport:{detected:false,level:null,price:0,details:'Error'},
+        liquidityGrabResistance:{detected:false,level:null,price:0,details:'Error'},
+        vwapAnalysis:{vwap:0,upperBand:0,lowerBand:0,distanceFromVWAP:0,distanceFromUpperBand:0,distanceFromLowerBand:0,position:'error',standardDeviation:0,candlesUsed:0},
+        supportLevels:[],flippedLevels:[],resistanceLevels:[],flippedResistanceLevels:[],
+        solidSupportLevels:[],solidFlippedLevels:[],
+        correlationWithBTC:{correlation:0,percentage:0,strength:'error',independence:0,trend:'unknown'},
+        lastUpdate:new Date(),volumeSpikeRelation:'None',candlePattern:'Error',
+        atrTrailing:{value:0,status:'Error',percentageDistance:0}};
+}
+function calculateEMAAnalysis(klines,currentPrice,period){
+    if(klines.length<period+5)return{position:'insufficient data',emaValue:0,difference:0,differencePercentage:0,trend:'neutral'};
+    const closes=klines.map(k=>k.close);const emas=calculateEMA(closes,period);const latest=emas[emas.length-1];
+    if(latest===null)return{position:'error',emaValue:0,difference:0,differencePercentage:0,trend:'neutral'};
+    const diff=currentPrice-latest,diffPct=(diff/latest)*100;
+    const position=diffPct>0.5?'above':diffPct<-0.5?'below':'cross';
+    const trend=emas[emas.length-2]!==null?latest>emas[emas.length-2]?'rising':'falling':'neutral';
+    return{position,emaValue:parseFloat(latest.toFixed(4)),difference:parseFloat(diff.toFixed(4)),differencePercentage:parseFloat(diffPct.toFixed(2)),trend};
+}
+function calculateMACDWithCrossover(klines){
+    if(klines.length<40)return{status:'insufficient data',macdLine:0,signalLine:0,histogram:0,crossover:'none',crossoverStrength:0,crossoverPeriodsAgo:0};
+    const closes=klines.map(k=>k.close);const e12=calculateEMA(closes,12),e26=calculateEMA(closes,26);
+    const macd=[];for(let i=0;i<e12.length;i++)macd.push(e12[i]!==null&&e26[i]!==null?e12[i]-e26[i]:null);
+    const valid=macd.filter(v=>v!==null);const signal=calculateEMA(valid,9);
+    const lm=macd[macd.length-1],ls=signal[signal.length-1];
+    if(lm!==null&&ls!==null){
+        const hist=lm-ls;const status=lm>ls?'positive':lm<ls?'negative':'neutral';
+        const cross=detectMACDCrossover(macd,signal);
+        return{status,macdLine:parseFloat(lm.toFixed(6)),signalLine:parseFloat(ls.toFixed(6)),histogram:parseFloat(hist.toFixed(6)),crossover:cross.type,crossoverStrength:cross.strength,crossoverPeriodsAgo:cross.periodsAgo};
+    }
+    return{status:'error',macdLine:0,signalLine:0,histogram:0,crossover:'none',crossoverStrength:0,crossoverPeriodsAgo:0};
+}
+function detectMACDCrossover(macd,signal){
+    const vm=[],vs=[];
+    for(let i=macd.length-1;i>=0;i--){if(macd[i]!==null)vm.push(i);if(vm.length>=10)break;}
+    for(let i=signal.length-1;i>=0;i--){if(signal[i]!==null)vs.push(i);if(vs.length>=10)break;}
+    if(vm.length<3||vs.length<3)return{type:'none',strength:0,periodsAgo:0};
+    const rm=[],rs=[];
+    for(let i=0;i<Math.min(5,vm.length,vs.length);i++){const mi=vm[i],si=vs[i];if(macd[mi]!==null&&signal[si]!==null){rm.push({value:macd[mi],index:mi});rs.push({value:signal[si],index:si});}}
+    rm.sort((a,b)=>a.index-b.index);rs.sort((a,b)=>a.index-b.index);
+    for(let i=Math.max(0,rm.length-3);i<rm.length-1;i++){
+        const cm=rm[i].value,cs=rs[i].value,nm=rm[i+1].value,ns=rs[i+1].value;
+        if(cm<=cs&&nm>ns)return{type:'bullish',strength:Math.abs(nm-ns),periodsAgo:rm.length-(i+2)};
+        if(cm>=cs&&nm<ns)return{type:'bearish',strength:Math.abs(nm-ns),periodsAgo:rm.length-(i+2)};
+    }
+    return{type:'none',strength:0,periodsAgo:0};
+}
+function calculateVolumeSpike(klines){
+    if(klines.length<21)return{spike:false,multiple:0,volume:0,averageVolume:0};
+    const closed=klines.slice(-21,-1);if(closed.length<20)return{spike:false,multiple:0,volume:0,averageVolume:0};
+    const vols=closed.map(c=>c.volume);const avg=vols.reduce((a,b)=>a+b,0)/vols.length;
+    const rv=closed[closed.length-1].volume;const mult=rv/avg;
+    return{spike:mult>=1.5,multiple:parseFloat(mult.toFixed(1)),volume:rv,averageVolume:avg};
+}
+function calculateATRVolatility(klines,currentPrice){
+    if(klines.length<ATR_PERIOD+5)return{atrValue:0,atrPercentage:0,volatility:'insufficient data',trueRange:0,priceChange24h:0};
+    const trs=[];for(let i=1;i<klines.length;i++){const c=klines[i],p=klines[i-1];trs.push(Math.max(c.high-c.low,Math.abs(c.high-p.close),Math.abs(c.low-p.close)));}
+    if(trs.length<ATR_PERIOD)return{atrValue:0,atrPercentage:0,volatility:'insufficient data',trueRange:0,priceChange24h:0};
+    const atr=trs.slice(-ATR_PERIOD).reduce((s,t)=>s+t,0)/ATR_PERIOD;const atrPct=(atr/currentPrice)*100;
+    let p24=0;if(klines.length>=24)p24=((currentPrice-klines[klines.length-24].close)/klines[klines.length-24].close)*100;
+    else if(klines.length>0)p24=((currentPrice-klines[0].close)/klines[0].close)*100;
+    const vol=atrPct>=3?'high':atrPct>=1.5?'moderate':atrPct>=0.5?'good':'low';
+    return{atrValue:parseFloat(atr.toFixed(6)),atrPercentage:parseFloat(atrPct.toFixed(2)),volatility:vol,trueRange:parseFloat(trs[trs.length-1].toFixed(6)),priceChange24h:parseFloat(p24.toFixed(2))};
+}
+function calculateOBVTrend(klines){
+    if(klines.length<10)return{trend:'insufficient data',obvValue:0,obvChange:0,trendStrength:0,volumeConfirmation:false};
+    let obv=0;const obvs=[];
+    for(let i=0;i<klines.length;i++){if(i>0){const c=klines[i],p=klines[i-1];if(c.close>p.close)obv+=c.volume;else if(c.close<p.close)obv-=c.volume;}obvs.push(obv);}
+    const rec=obvs.slice(-OBV_PERIOD);if(rec.length<5)return{trend:'insufficient data',obvValue:obv,obvChange:0,trendStrength:0,volumeConfirmation:false};
+    const curr=rec[rec.length-1],prev=rec[0],chg=prev!==0?((curr-prev)/Math.abs(prev))*100:0;
+    const last5=rec.slice(-5);let rc=0,fc=0;for(let i=1;i<last5.length;i++){if(last5[i]>last5[i-1])rc++;else if(last5[i]<last5[i-1])fc++;}
+    let trend='neutral',strength=0;
+    if(rc>=3&&curr>prev){trend='rising';strength=Math.abs(chg);}
+    else if(fc>=3&&curr<prev){trend='falling';strength=Math.abs(chg);}
+    const prices=klines.slice(-OBV_PERIOD).map(k=>k.close);const priceChg=((prices[prices.length-1]-prices[0])/prices[0])*100;
+    const vc=(trend==='rising'&&priceChg>0)||(trend==='falling'&&priceChg<0)||(trend==='neutral'&&Math.abs(priceChg)<0.5);
+    return{trend,obvValue:parseFloat(curr.toFixed(2)),obvChange:parseFloat(chg.toFixed(2)),trendStrength:parseFloat(strength.toFixed(2)),volumeConfirmation:vc};
+}
+function calculateIchimokuCloud(klines,currentPrice){
+    if(klines.length<52)return{cloudPosition:'insufficient data',conversionLine:0,baseLine:0,leadingSpanA:0,leadingSpanB:0,cloudTop:0,cloudBottom:0,priceVsCloud:0};
+    const hi=(p,l)=>{let h=0,lo=Infinity;for(let i=klines.length-p;i<klines.length;i++){if(i>=0){h=Math.max(h,klines[i].high);lo=Math.min(lo,klines[i].low);}}return(h+lo)/2;};
+    const conv=hi(9),base=hi(26),spA=(conv+base)/2;
+    let sh=0,sl=Infinity;for(let i=klines.length-52;i<klines.length;i++){if(i>=0){sh=Math.max(sh,klines[i].high);sl=Math.min(sl,klines[i].low);}}
+    const spB=(sh+sl)/2,top=Math.max(spA,spB),bot=Math.min(spA,spB);
+    let pos='inside',pvc=0;
+    if(currentPrice>top){pos='above';pvc=((currentPrice-top)/top)*100;}
+    else if(currentPrice<bot){pos='below';pvc=((bot-currentPrice)/currentPrice)*100;}
+    else{pos='inside';const t=top-bot;if(t>0)pvc=((currentPrice-bot)/t)*100;}
+    return{cloudPosition:pos,conversionLine:parseFloat(conv.toFixed(2)),baseLine:parseFloat(base.toFixed(2)),leadingSpanA:parseFloat(spA.toFixed(2)),leadingSpanB:parseFloat(spB.toFixed(2)),cloudTop:parseFloat(top.toFixed(2)),cloudBottom:parseFloat(bot.toFixed(2)),priceVsCloud:parseFloat(pvc.toFixed(2))};
+}
+function calculateEMA(data,period){
+    if(data.length<period)return new Array(data.length).fill(null);
+    const mult=2/(period+1);let sum=0;for(let i=0;i<period;i++)sum+=data[i];let ema=sum/period;const result=new Array(period-1).fill(null);result.push(ema);
+    for(let i=period;i<data.length;i++){ema=(data[i]-ema)*mult+ema;result.push(ema);}return result;
+}
+
+// ========== TABLE RENDERING ==========
+function updateTable(){
+    const loading=tableBody.querySelector('.loading');if(loading)loading.remove();
+    tableBody.querySelectorAll('tr[data-symbol]').forEach(r=>r.remove());
+    let symbols=SYMBOLS;
+    if(currentView!=='all'&&watchlists[currentView]){
+        symbols=watchlists[currentView].symbols;
+        if(symbols.length===0){
+            tableBody.innerHTML=`<tr class="loading"><td colspan="11"><div style="padding:40px;text-align:center;"><i class="fas fa-star" style="font-size:2rem;color:#ffc107;margin-bottom:15px;"></i><div>${watchlists[currentView].name} is empty</div><div style="margin-top:10px;font-size:0.9rem;color:#8a9bb8;">Click the star icon <i class="far fa-star" style="color:#ffc107;"></i> next to any cryptocurrency to add it to your watchlists.</div></div></td></tr>`;
+            return;
+        }
+    }
+    symbols.forEach(symbol=>{
+        const data=cryptoData[symbol];if(!data)return;
+        const row=document.createElement('tr');row.setAttribute('data-symbol',symbol);tableBody.appendChild(row);
+        const wids=getWatchlistsForSymbol(symbol);const inWl=wids.length>0;
+        const relation=data.volumeSpikeRelation||'None';
+        let relClass='spike-relation-none';
+        if(relation==='Formed at Support')relClass='spike-relation-support';
+        else if(relation==='Formed at Flipped Support')relClass='spike-relation-flipped';
+        else if(relation==='Formed at Solid Support')relClass='spike-relation-solid-support';
+        else if(relation==='Formed at Solid Flipped Support')relClass='spike-relation-solid-flipped';
+        const atr=data.atrTrailing||{value:0,status:'Loading',percentageDistance:0};
+        const pctSign=atr.percentageDistance>0?'+':'';
+        // Volume Spike column now includes relation badge
+        const hasSpike = data.volumeSpike && data.volumeSpike.spike;
+        const volDir = data.indicatorKlines && data.indicatorKlines.length>=2 ? 
+            (data.indicatorKlines[data.indicatorKlines.length-2].close > data.indicatorKlines[data.indicatorKlines.length-2].open ? 'Green' : 'Red') : '';
+        const spikeText = hasSpike ? `Spike (${volDir}) - ${data.volumeSpike.multiple}x` : `Normal (${volDir})`;
+        const volBadgeClass = hasSpike ? 'volume-spike' : 'volume-normal';
+        const volDetails = hasSpike ? 
+            `<div class="volume-details">Vol: ${formatLargeNumber(data.volumeSpike.volume)}<br>Avg: ${formatLargeNumber(data.volumeSpike.averageVolume)}<br>${data.volumeSpike.multiple}x avg</div>` : '';
+        
+        row.innerHTML=`
+            <td>
+                <div class="crypto-name">
+                    <div class="${inWl?'watchlist-star active':'watchlist-star'}" data-symbol="${symbol}">${inWl?'<i class="fas fa-star"></i>':'<i class="far fa-star"></i>'}</div>
+                    <div class="crypto-icon ${symbol.substring(0,3).toLowerCase()}">${symbol.substring(0,1)}</div>
+                    <div>
+                        <div><a href="#" class="crypto-link" id="link-${symbol}"><i class="fas fa-external-link-alt"></i>${symbol}</a></div>
+                        <div class="price-change" id="change-${symbol}">--</div>
+                    </div>
+                </div>
+            </td>
+            <td><div class="price" id="price-${symbol}">$${formatNumber(data.currentPrice)}</div></td>
+            <td><div class="volume-indicator" id="volume-${symbol}">
+                <span class="volume-badge ${volBadgeClass}">${spikeText}</span>
+                ${volDetails}
+                <div class="spike-relation-badge ${relClass}" style="margin-top:6px;">${relation}</div>
+                ${atr.value>0?`<div class="volume-atr-trail">ATR Trail: ${atr.status} (${pctSign}${atr.percentageDistance.toFixed(2)}%)</div>`:''}
+            </div></td>
+            <td><div class="candle-pattern" id="pattern-${symbol}" style="font-weight:500;color:#ffd700;">${data.candlePattern||'None'}</div></td>
+            <td><div class="support-levels-indicator" id="support-levels-${symbol}"><span class="support-levels-badge support-levels-none">Analyzing...</span></div></td>
+            <td><div class="flipped-support-indicator" id="flipped-support-${symbol}"><span class="flipped-support-badge flipped-support-none">Analyzing...</span></div></td>
+            <td><div class="solid-support-indicator" id="solid-support-${symbol}"><span class="solid-support-badge solid-support-none">—</span></div></td>
+            <td><div class="solid-flipped-indicator" id="solid-flipped-${symbol}"><span class="solid-flipped-badge solid-flipped-none">—</span></div></td>
+            <td><div class="spike-relation-badge ${relClass}" id="spike-relation-${symbol}">${relation}</div></td>
+            <td><div class="atr-trailing" id="atr-${symbol}">${atr.status} (${pctSign}${atr.percentageDistance.toFixed(2)}%)</div></td>
+            <td><div><a href="#" class="crypto-link binance-link" id="binance-link-${symbol}" style="color:#f0b90b;"><i class="fas fa-exchange-alt"></i>${symbol}</a></div></td>
+        `;
+        updatePriceCell(symbol,data.currentPrice,data.priceChange||0);
+        updateSupportLevelsCell(symbol,data.supportLevels||[],data.currentPrice);
+        updateFlippedSupportCell(symbol,data.flippedLevels||[],data.currentPrice);
+        updateSolidSupportCell(symbol,data.solidSupportLevels||[],data.currentPrice);
+        updateSolidFlippedCell(symbol,data.solidFlippedLevels||[],data.currentPrice);
+        updateATRCell(symbol,atr);
+        updateStarIcon(symbol);
+    });
+}
+
+function updatePriceCell(symbol,price,change){
+    const pe=document.getElementById(`price-${symbol}`),ce=document.getElementById(`change-${symbol}`);
+    if(!pe)return;
+    let dir='neutral',txt='';
+    if(change>0){dir='up';const pp=price-change;txt=`+${formatNumber(change)} (${pp>0?((change/pp)*100).toFixed(2):'0.00'}%)`;}
+    else if(change<0){dir='down';const pp=price-change;txt=`${formatNumber(change)} (${pp>0?((change/pp)*100).toFixed(2):'0.00'}%)`;}
+    if(ce){ce.textContent=txt;ce.className=`price-change ${dir}`;}
+    pe.classList.remove('up','down','neutral');pe.classList.add(dir);
+    pe.style.opacity='0.7';setTimeout(()=>{pe.textContent=`$${formatNumber(price)}`;pe.style.opacity='1';},150);
+}
+
+function updateVolumeCell(symbol,volumeData,klines){
+    // not used directly now, kept for compatibility but main update done in table rendering
+}
+function updateSupportLevelsCell(symbol,levels,currentPrice){
+    const el=document.getElementById(`support-levels-${symbol}`);if(!el)return;
+    let bc='support-levels-none',bt='No Support',det='<div class="support-levels-details">No support levels detected (LL/HL)</div>';
+    if(levels&&levels.length>0){
+        bc='support-levels-active';bt=`${levels.length} Support Levels`;
+        det='<div class="support-levels-details">';
+        levels.forEach(l=>{const p=formatPercentForLevels(l.price,currentPrice);det+=`<div class="level-item support-level"><div><div class="level-price">$${formatPriceForLevels(l.price)}</div><div>${l.type}</div></div><div class="level-percent ${p.isPositive?'percent-positive':'percent-negative'}">${p.isPositive?'+':''}${p.value}%</div></div>`;});
+        det+='</div>';
+    }
+    el.innerHTML=`<span class="support-levels-badge ${bc}">${bt}</span>${det}`;
+}
+function updateFlippedSupportCell(symbol,levels,currentPrice){
+    const el=document.getElementById(`flipped-support-${symbol}`);if(!el)return;
+    let bc='flipped-support-none',bt='No Flipped Support',det='<div class="flipped-support-details">No flipped support levels detected (Breached HH/LH)</div>';
+    if(levels&&levels.length>0){
+        bc='flipped-support-active';bt=`${levels.length} Flipped Supports`;
+        det='<div class="flipped-support-details">';
+        levels.forEach(l=>{const p=formatPercentForLevels(l.price,currentPrice);det+=`<div class="level-item flipped-level"><div><div class="level-price">$${formatPriceForLevels(l.price)}</div><div>${l.type} (Breached)</div></div><div class="level-percent ${p.isPositive?'percent-positive':'percent-negative'}">${p.isPositive?'+':''}${p.value}%</div></div>`;});
+        det+='</div>';
+    }
+    el.innerHTML=`<span class="flipped-support-badge ${bc}">${bt}</span>${det}`;
+}
+function updateSolidSupportCell(symbol, levels, currentPrice) {
+    const el = document.getElementById(`solid-support-${symbol}`);
+    if (!el) return;
+    if (!levels || levels.length === 0) {
+        el.innerHTML = `<span class="solid-support-badge solid-support-none">—</span>`;
+        return;
+    }
+    let det = '<div class="solid-support-details">';
+    levels.forEach(l => {
+        const p = formatPercentForLevels(l.price, currentPrice);
+        const atrVal = (cryptoData[symbol] && cryptoData[symbol].atrTrailing && cryptoData[symbol].atrTrailing.value) || 0;
+        const atrDist = atrVal > 0 ? (Math.abs(atrVal - l.price) / l.price * 100).toFixed(2) : '—';
+        det += `<div class="level-item solid-support-level"><div><div class="level-price">$${formatPriceForLevels(l.price)}</div><div>${l.type} · ATR Δ ${atrDist}%</div></div><div class="level-percent ${p.isPositive?'percent-positive':'percent-negative'}">${p.isPositive?'+':''}${p.value}%</div></div>`;
+    });
+    det += '</div>';
+    el.innerHTML = `<span class="solid-support-badge solid-support-active">${levels.length} Solid Support</span>${det}`;
+}
+function updateSolidFlippedCell(symbol, levels, currentPrice) {
+    const el = document.getElementById(`solid-flipped-${symbol}`);
+    if (!el) return;
+    if (!levels || levels.length === 0) {
+        el.innerHTML = `<span class="solid-flipped-badge solid-flipped-none">—</span>`;
+        return;
+    }
+    let det = '<div class="solid-flipped-details">';
+    levels.forEach(l => {
+        const p = formatPercentForLevels(l.price, currentPrice);
+        const atrVal = (cryptoData[symbol] && cryptoData[symbol].atrTrailing && cryptoData[symbol].atrTrailing.value) || 0;
+        const atrDist = atrVal > 0 ? (Math.abs(atrVal - l.price) / l.price * 100).toFixed(2) : '—';
+        det += `<div class="level-item solid-flipped-level"><div><div class="level-price">$${formatPriceForLevels(l.price)}</div><div>${l.type} · ATR Δ ${atrDist}%</div></div><div class="level-percent ${p.isPositive?'percent-positive':'percent-negative'}">${p.isPositive?'+':''}${p.value}%</div></div>`;
+    });
+    det += '</div>';
+    el.innerHTML = `<span class="solid-flipped-badge solid-flipped-active">${levels.length} Solid Flipped</span>${det}`;
+}
+function updateATRCell(symbol,atrData){
+    const el=document.getElementById(`atr-${symbol}`);if(!el)return;
+    if(!atrData||atrData.value===0){el.innerHTML='Loading...';return;}
+    const s=atrData.percentageDistance>0?'+':'';
+    let cc=atrData.status.startsWith('Above')?'atr-above':atrData.status.startsWith('Below')?'atr-below':'atr-touching';
+    el.className=`atr-trailing ${cc}`;
+    el.innerHTML=`${atrData.status} (${s}${atrData.percentageDistance.toFixed(2)}%)`;
+}
+function formatNumber(num){if(num===0||!num)return'0.00';if(Math.abs(num)<0.01)return num.toFixed(6);if(Math.abs(num)<1000)return num.toFixed(4);return num.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function formatLargeNumber(num){if(num===0||!num)return'0';if(Math.abs(num)>=1e9)return(num/1e9).toFixed(2)+'B';if(Math.abs(num)>=1e6)return(num/1e6).toFixed(2)+'M';if(Math.abs(num)>=1000)return(num/1000).toFixed(2)+'K';return num.toFixed(2);}
+function showError(msg){errorMessage.textContent=msg;errorMessage.classList.add('show');}
+function clearError(){errorMessage.classList.remove('show');}
+
+// ========== INITIALIZATION ==========
+document.addEventListener('DOMContentLoaded', function() {
+    loadWatchlists();
+
+    filterPanelToggle.addEventListener('click', toggleFilterPanel);
+    applyFiltersBtn.addEventListener('click', applyFilters);
+    resetFiltersBtn.addEventListener('click', resetFilters);
+    clearFiltersBtn.addEventListener('click', clearFilters);
+
+    document.querySelectorAll('.filter-multiselect-option input[type="checkbox"]').forEach(cb => {
+        cb.addEventListener('change', function() {
+            const opt = this.closest('.filter-multiselect-option');
+            opt.classList.toggle('selected', this.checked);
+            applyFilters();
+        });
+    });
+
+    // Distance inputs — apply on change
+    ['filter-atr-min','filter-atr-max','filter-support-dist-min','filter-support-dist-max',
+     'filter-flipped-dist-min','filter-flipped-dist-max','filter-solid-support-dist-min','filter-solid-support-dist-max',
+     'filter-solid-flipped-dist-min','filter-solid-flipped-dist-max'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('change', applyFilters);
+    });
+
+    // Watchlist dropdown
+    watchlistDropdownBtn.addEventListener('click', function(e) {e.stopPropagation();watchlistDropdownContent.classList.toggle('show');});
+    document.addEventListener('click', function() {watchlistDropdownContent.classList.remove('show');});
+    watchlistItems.forEach(item => {item.addEventListener('click', function() {selectWatchlist(this.getAttribute('data-watchlist'));watchlistDropdownContent.classList.remove('show');});});
+    manageWatchlistsBtn.addEventListener('click', function(e) {e.stopPropagation();showWatchlistManagementModal();watchlistDropdownContent.classList.remove('show');});
+    syncDataBtn.addEventListener('click', showDataSyncModal);
+    viewAllBtn.addEventListener('click', function() {setActiveView('all');updateTable();applyFilters();});
+    timeframeSelect.addEventListener('change', function() {
+        currentTimeframe=this.value;updateTimeframeDisplay();
+        clearInterval(historicalUpdateTimer);fetchAllHistoricalData();
+        historicalUpdateTimer=setInterval(fetchAllHistoricalData,HISTORICAL_UPDATE_INTERVAL);
+    });
+
+    // Modal buttons
+    tradingviewOpenAppBtn.addEventListener('click', function() {if(currentSymbolForLink){openTradingViewApp(currentSymbolForLink);hideTradingViewModal();}});
+    tradingviewOpenWebBtn.addEventListener('click', function() {if(currentSymbolForLink){openTradingViewWeb(currentSymbolForLink);hideTradingViewModal();}});
+    tradingviewCancelBtn.addEventListener('click', hideTradingViewModal);
+    tradingviewModal.addEventListener('click', function(e) {if(e.target===tradingviewModal)hideTradingViewModal();});
+    binanceOpenAppBtn.addEventListener('click', function() {if(currentSymbolForLink){openBinanceApp(currentSymbolForLink);hideBinanceModal();}});
+    binanceOpenWebBtn.addEventListener('click', function() {if(currentSymbolForLink){openBinanceWeb(currentSymbolForLink);hideBinanceModal();}});
+    binanceCancelBtn.addEventListener('click', hideBinanceModal);
+    binanceModal.addEventListener('click', function(e) {if(e.target===binanceModal)hideBinanceModal();});
+    watchlistSelectionSaveBtn.addEventListener('click', saveWatchlistSelection);
+    watchlistSelectionCancelBtn.addEventListener('click', hideWatchlistSelectionModal);
+    watchlistSelectionModal.addEventListener('click', function(e) {if(e.target===watchlistSelectionModal)hideWatchlistSelectionModal();});
+    watchlistManagementSaveBtn.addEventListener('click', saveWatchlistManagement);
+    watchlistManagementCancelBtn.addEventListener('click', hideWatchlistManagementModal);
+    watchlistManagementModal.addEventListener('click', function(e) {if(e.target===watchlistManagementModal)hideWatchlistManagementModal();});
+    exportDataOption.addEventListener('click', showExportSection);
+    importDataOption.addEventListener('click', showImportSection);
+    copyExportBtn.addEventListener('click', copyExportCode);
+    importDataBtn.addEventListener('click', importWatchlists);
+    backFromExportBtn.addEventListener('click', showSyncOptions);
+    backFromImportBtn.addEventListener('click', showSyncOptions);
+    syncCancelBtn.addEventListener('click', hideDataSyncModal);
+    dataSyncModal.addEventListener('click', function(e) {if(e.target===dataSyncModal)hideDataSyncModal();});
+
+    // Table click delegation
+    tableBody.addEventListener('click', function(event) {
+        const star = event.target.closest('.watchlist-star');
+        if (star) {
+            const sym = star.getAttribute('data-symbol');
+            if (sym) showWatchlistSelectionModal(sym);
+            event.preventDefault(); event.stopPropagation(); return;
+        }
+        const link = event.target.closest('.crypto-link:not(.binance-link)');
+        if (link) {
+            const m = link.id ? link.id.match(/^link-(.+)$/) : null;
+            if (m) handleTradingViewClick(m[1], event);
+            event.preventDefault(); event.stopPropagation(); return;
+        }
+        const blink = event.target.closest('.binance-link');
+        if (blink) {
+            const m = blink.id ? blink.id.match(/^binance-link-(.+)$/) : null;
+            if (m) handleBinanceClick(m[1], event);
+            event.preventDefault(); event.stopPropagation(); return;
+        }
+    });
+
+    refreshButton.addEventListener('click', function() {clearInterval(historicalUpdateTimer);fetchAllHistoricalData();historicalUpdateTimer=setInterval(fetchAllHistoricalData,HISTORICAL_UPDATE_INTERVAL);});
+    setInterval(updateTimeDisplay, 1000);
+    updateWatchlistCounts();
+    fetchAllHistoricalData();
+    historicalUpdateTimer = setInterval(fetchAllHistoricalData, HISTORICAL_UPDATE_INTERVAL);
+});
+</script>
+</body>
+</html>
